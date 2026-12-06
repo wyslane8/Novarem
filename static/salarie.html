@@ -35,6 +35,12 @@
                     <li class="nav-item">
                         <button class="nav-link" data-section="forum">Forum</button>
                     </li>
+                    <li class="nav-item">
+                        <button class="nav-link" data-section="formations">Formation</button>
+                    </li>
+                    <li class="nav-item">
+                        <button class="nav-link" data-section="planning">Planning</button>
+                    </li>
                 </ul>
 
                 <button class="btn btn-outline-secondary ms-auto" id="btn-logout">
@@ -51,7 +57,7 @@
             <h1>Espace salarié UpcycleConnect</h1>
             <h2>Gestion des événements</h2>
 
-            
+
             <div class="table-responsive">
                 <table class="table table-striped">
                     <thead>
@@ -75,6 +81,11 @@
 
         <form id="form-evenement">
 
+            <div class="mb-2">
+                <select id="events_formation" class="form-control" required>
+                    <option value="">Choisir une formation validée</option>
+                </select>
+            </div>
             <div class="mb-2">
                 <input type="text" id="events_titre" placeholder="Titre" class="form-control" required>
             </div>
@@ -185,6 +196,34 @@
             </div>
         </div>
     </section>
+    <section id="section-formations">
+        <div class="container mt-4">
+            <h2>Proposer une formation</h2>
+            <p class="text-muted">Les formatiins ajoutées seront visibles uniquement après validation admin</p>
+            <form id="form-formation" style="max-width:500px">
+                <input type="text" id="formation-nom" placeholder="Nom" class="form-control mb-2" required>
+                <textarea id="formation-description" placeholder="Description" class="form-control mb-2"
+                    required></textarea>
+                <input type="number" id="formation-tarif" placeholder="Tarif (€)" class="form-control mb-2" min="0"
+                    step="0.01" required>
+                <button type="submit" class="btn btn-primary">Proposer</button>
+            </form>
+
+            <h3 class="mt-4">Mes formations proposées</h3>
+            <div id="liste-formations"></div>
+        </div>
+    </section>
+    <section id="section-planning">
+        <div class="container mt-4">
+            <h2>Mon planning</h2>
+            <h3 class="mt-4">Évènements</h3>
+            <div id="planning-evenements"></div>
+            <h3 class="mt-4">Mes formations validées</h3>
+            <div id="planning-formations"></div>
+        </div>
+    </section>
+
+
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script src="/static/salarie.js"></script>

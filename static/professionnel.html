@@ -20,10 +20,13 @@
                 <ul class="navbar-nav me-auto">
                     <li class="nav-item"><button class="nav-link" data-section="accueil">Accueil</button></li>
                     <li class="nav-item"><button class="nav-link" data-section="catalogue">Catalogue</button></li>
+                    <li class="nav-item"><button class="nav-link" data-section="mes-demandes-annonces">Mes demandes
+                            d'intérêts</button></li>
                     <li class="nav-item"><button class="nav-link" data-section="annonces">Mes annonces</button></li>
-                    <li class="nav-item"><button class="nav-link" data-section="conteneurs">Dépôt en conteneur</button></li>
-                    <li class="nav-item"><button class="nav-link" data-section="recuperation">Récupération</button></li>
-                    <li class="nav-item"><button class="nav-link" data-section="mes-recuperations">Mes récupérations</button></li>
+                    <li class="nav-item"><button class="nav-link" data-section="conteneurs">Dépôt en conteneur</button>
+                    </li>
+                    <li class="nav-item"><button class="nav-link" data-section="mes-recuperations">Mes
+                            récupérations</button></li>
                     <li class="nav-item"><button class="nav-link" data-section="projets">Mes projets</button></li>
                     <li class="nav-item"><button class="nav-link" data-section="abonnement">Abonnement</button></li>
                     <li class="nav-item"><button class="nav-link" data-section="factures">Factures</button></li>
@@ -64,6 +67,17 @@
         <section id="section-catalogue" class="d-none">
             <h2>Catalogue des annonces validées</h2>
             <button class="btn btn-secondary mb-3" id="actualiser-catalogue">Actualiser</button>
+            <div class="d-flex flex-wrap gap-2 mb-3">
+                <input type="text" id="recherche-catalogue" class="form-control" style="max-width:300px"
+                    placeholder="Rechercher...">
+                <select id="filtre-categorie" class="form-control" style="max-width:250px">
+                    <option value="">Toutes les catégories</option>
+                    <option value="Mobilier">Mobilier</option>
+                    <option value="Vêtements">Vêtements</option>
+                    <option value="Électronique">Électronique</option>
+                    <option value="Décoration">Décoration</option>
+                </select>
+            </div>
             <div class="table-responsive">
                 <table class="table table-striped">
                     <thead>
@@ -79,6 +93,13 @@
                 </table>
             </div>
         </section>
+
+        <section id="section-mes-demandes-annonces" class="d-none">
+            <h2>Mes demandes d'intérêt</h2>
+            <div id="mes-demandes-annonces"></div>
+        </section>
+
+
 
         <section id="section-annonces" class="d-none">
             <h2>Mes annonces</h2>
@@ -101,7 +122,8 @@
             <h3 class="mt-4">Créer une annonce</h3>
             <form id="form-annonce" style="max-width:500px">
                 <input class="form-control mb-2" id="annonce-titre" placeholder="Titre" required>
-                <textarea class="form-control mb-2" id="annonce-description" placeholder="Description" required></textarea>
+                <textarea class="form-control mb-2" id="annonce-description" placeholder="Description"
+                    required></textarea>
                 <select class="form-control mb-2" id="annonce-type" required>
                     <option value="Mobilier">Mobilier</option>
                     <option value="Vêtements">Vêtements</option>
@@ -112,7 +134,8 @@
                     <option value="VENTE">Vente</option>
                     <option value="DON">Don</option>
                 </select>
-                <input class="form-control mb-2" type="number" min="0" step="0.01" id="annonce-prix" placeholder="Prix (€)" required>
+                <input class="form-control mb-2" type="number" min="0" step="0.01" id="annonce-prix"
+                    placeholder="Prix (€)" required>
                 <button class="btn btn-primary" type="submit">Publier l'annonce</button>
             </form>
         </section>
@@ -136,32 +159,6 @@
                 </table>
             </div>
 
-            <h3 class="mt-4">Demander un dépôt</h3>
-            <form id="form-conteneur" style="max-width:500px">
-                <select class="form-control mb-2" id="conteneur-annonce" required></select>
-                <button class="btn btn-primary" type="submit">Envoyer la demande</button>
-            </form>
-        </section>
-
-        <section id="section-recuperation" class="d-none">
-            <h2>Récupération des objets</h2>
-            <p>Consultez les objets dont le dépôt a été validé.</p>
-            <button class="btn btn-secondary mb-3" id="actualiser-recuperation">Actualiser</button>
-            <input type="text" id="recherche-code" class="form-control mb-3" style="max-width:300px"
-                placeholder="Scanner ou taper un code-barres">
-            <div class="table-responsive">
-                <table class="table table-striped">
-                    <thead>
-                        <tr>
-                            <th>Objet</th>
-                            <th>Description</th>
-                            <th>Code-barres</th>
-                            <th>Action</th>
-                        </tr>
-                    </thead>
-                    <tbody id="tableau-recuperation"></tbody>
-                </table>
-            </div>
         </section>
 
         <section id="section-mes-recuperations" class="d-none">
@@ -173,9 +170,11 @@
             <h2>Mes projets d'upcycling</h2>
             <form id="form-projet" class="mb-4" style="max-width:500px">
                 <input id="projet-titre" class="form-control mb-2" placeholder="Titre du projet" required>
-                <textarea id="projet-description" class="form-control mb-2" placeholder="Description" required></textarea>
+                <textarea id="projet-description" class="form-control mb-2" placeholder="Description"
+                    required></textarea>
                 <label for="projet-avancement">Avancement (%)</label>
-                <input id="projet-avancement" type="number" min="0" max="100" class="form-control mb-2" value="0" required>
+                <input id="projet-avancement" type="number" min="0" max="100" class="form-control mb-2" value="0"
+                    required>
                 <div class="form-check mb-2">
                     <input id="projet-avant" type="checkbox" class="form-check-input">
                     <label for="projet-avant" class="form-check-label">Mettre en avant</label>
@@ -196,7 +195,8 @@
                         <h4>Gratuit</h4>
                         <p class="display-6">0 €</p>
                         <p>Consultation du catalogue et dépôt d'annonces.</p>
-                        <button onclick="choisirFormule('GRATUIT')" class="btn btn-outline-primary mt-auto">Choisir</button>
+                        <button onclick="choisirFormule('GRATUIT')"
+                            class="btn btn-outline-primary mt-auto">Choisir</button>
                     </div>
                 </div>
                 <div class="col-md-4 mb-3">

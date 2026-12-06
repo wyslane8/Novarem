@@ -2,28 +2,20 @@ const token = localStorage.getItem("token");
 const role = localStorage.getItem("role");
 
 if (!token || role !== "professionnel") {
-    window.location.href = "/static/index.html";
+    window.location.href = "/";
 }
-
-async function api(url, options = {}) {
-    const response = await fetch(url, {
-        ...options,
-        headers: {
-            "Content-Type": "application/json",
-            "Authorization": "Bearer " + token,
-            ...options.headers
-        }
-    });
-
-    const data = await response.json().catch(() => ({}));
-
-    if (!response.ok) {
-        throw new Error(data.erreur || "Une erreur est survenue");
+async function afficherResultat(reponse) {
+    if (reponse.ok) {
+        alert("Enregistré");
+    } else if (reponse.status === 404) {
+        alert("Fonctionnalité bientôt disponible");
+    } else {
+        const data = await reponse.json();
+        alert(data.erreur);
     }
-
-    return data;
 }
 
+//Section 
 function afficherSection(nom) {
     document.querySelectorAll("main section").forEach(section => {
         section.classList.add("d-none");
@@ -34,116 +26,263 @@ function afficherSection(nom) {
     if (nom === "catalogue") chargerCatalogue();
     if (nom === "annonces") chargerAnnonces();
     if (nom === "conteneurs") chargerConteneurs();
-    if (nom === "recuperation") chargerRecuperation();
     if (nom === "profil") chargerProfil();
-    if(nom === "mes-recuperations") chargerMesDemandes();
+    if (nom === "mes-recuperations") chargerMesDemandes();
+    if (nom === "projets") chargerProjets();
+    if (nom === "abonnement") chargerAbonnement();
+    if (nom === "factures") chargerFactures();
+    if (nom === "mes-demandes-annonces") chargerMesDemandesAnnonces();
 }
 
-document.getElementById("actualiser-recuperation").addEventListener("click", chargerRecuperation)
+
 document.querySelectorAll("[data-section]").forEach(bouton => {
     bouton.addEventListener("click", () => afficherSection(bouton.dataset.section));
 });
 
+//Deconnexion
 document.getElementById("btn-logout").addEventListener("click", () => {
     localStorage.removeItem("token");
     localStorage.removeItem("role");
-    window.location.href = "/static/index.html";
+    window.location.href = "/";
 });
 
+//catalogue
+
+let mesDemandesAnnonces = [];
+let toutLeCatalogue = [];
+
 async function chargerCatalogue() {
-    try {
-        const annonces = await api("/catalogue");
-        const tableau = document.getElementById("tableau-catalogue");
-        tableau.innerHTML = "";
-
-        annonces.forEach(a => {
-            tableau.innerHTML += `
-                <tr>
-                    <td>${a.titre}</td>
-                    <td>${a.description}</td>
-                    <td>${a.type_annonce}</td>
-                    <td>${a.prix_vente} €</td>
-                </tr>`;
-        });
-
-        if (!annonces.length) tableau.innerHTML = "<tr><td colspan='4'>Aucune annonce disponible.</td></tr>";
-    } catch (e) {
-        alert(e.message);
+    const reponse = await fetch("/catalogue");
+    toutLeCatalogue = await reponse.json();
+    if (!toutLeCatalogue) {
+        toutLeCatalogue = []
     }
+
+    const reponseDemandes = await fetch("/professionnel/mes-demandes-annonces", {
+        headers: { "Authorization": "Bearer " + token }
+    });
+    mesDemandesAnnonces = await reponseDemandes.json();
+    if (!mesDemandesAnnonces) {
+        mesDemandesAnnonces = []
+    }
+
+    afficherCatalogue();
 }
 
-async function chargerAnnonces() {
-    try {
-        const annonces = await api("/mesannonces");
-        const tableau = document.getElementById("tableau-annonces");
-        const select = document.getElementById("conteneur-annonce");
+function afficherCatalogue() {
+    const tbody = document.getElementById("tableau-catalogue")
+    tbody.innerHTML = "";
+    const recherche = document.getElementById("recherche-catalogue").value.toLowerCase();
+    const categorie = document.getElementById("filtre-categorie").value;
+    if (toutLeCatalogue.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="text-muted">Le catalogue n'est pas disponible pour le moment.</td></tr>`;
+        return;
+    }
+    toutLeCatalogue.forEach(u => {
+        if (categorie !== "" && u.type_annonce !== categorie) {
+            return
+        }
+        if (!u.titre.toLowerCase().includes(recherche)) {
+            return
+        }
+        let prix = u.prix_vente + "€";
+        if (u.nature_annonce === "DON") {
+            prix = "Don";
+        }
+        //deja demande ?
+        const demande = mesDemandesAnnonces.find(d => d.annonce_id === u.ID && d.statut !== "REFUSEE");
+        let action = `
+            <button onclick="demanderAnnonce(${u.ID})" class="btn btn-primary btn-sm">
+                Demander cet objet
+            </button>`;
+        if (demande) {
+            action = `<span class="badge bg-secondary">Demande envoyée</span>`;
+        }
+                const ligne = `
+            <tr>
+                <td>${u.titre}</td>
+                <td>${u.description}</td>
+                <td>${u.type_annonce}</td>
+                <td>${prix}</td>
+                <td>${action}</td>
+            </tr>
+        `;
+        tbody.innerHTML += ligne;
+    });
 
-        tableau.innerHTML = "";
-        select.innerHTML = '<option value="">Choisir une annonce validée</option>';
 
-        annonces.forEach(a => {
-            tableau.innerHTML += `
-                <tr>
-                    <td>${a.titre}</td>
-                    <td>${a.description}</td>
-                    <td>${a.type_annonce}</td>
-                    <td>${a.prix_vente} €</td>
-                    <td>${a.statut}</td>
-                    <td>
-                        <button class="btn btn-sm btn-danger" onclick="supprimerAnnonce(${a.ID})">
-                            Supprimer
-                        </button>
-                    </td>
-                </tr>`;
+}
 
-            if (a.statut === "VALIDE") {
-                select.innerHTML += `<option value="${a.ID}">${a.titre}</option>`;
+document.getElementById("recherche-catalogue").addEventListener("input", afficherCatalogue)
+document.getElementById("filtre-categorie").addEventListener("change", afficherCatalogue)
+
+
+
+
+async function demanderAnnonce(id) {
+    if (!confirm("Avez-vous un intérêt pour cette annonce?")) {
+        return;
+    }
+
+    const reponse = await fetch("/professionnel/demandes-annonces", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "Authorization": "Bearer " + token
+        },
+        body: JSON.stringify({
+            annonce_id: id
+        })
+    });
+    await afficherResultat(reponse);
+    chargerCatalogue();
+}
+
+
+async function chargerMesDemandesAnnonces() {
+    const reponse = await fetch("/professionnel/mes-demandes-annonces", {
+        headers: {
+            "Authorization": "Bearer " + token
+        }
+    });
+
+    const demandes = await reponse.json();
+
+    const div = document.getElementById("mes-demandes-annonces");
+    div.innerHTML = "";
+
+    if (!demandes || demandes.length === 0) {
+        div.innerHTML = `<p class="text-muted">Vous n'avez envoyé aucune demande.</p>`;
+        return;
+    }
+
+    demandes.forEach(d => {
+        let statut = "En attente";
+        if (d.statut === "ACCEPTEE") statut = "Acceptée";
+        if (d.statut === "REFUSEE") statut = "Refusée";
+
+        //le bouton payer apparait seulement si acceptee et vente
+        let action = "";
+        if (d.statut === "ACCEPTEE" && d.nature_annonce === "VENTE") {
+            if (d.paye) {
+                action = `<span class="badge bg-success">Payé</span>`;
+            } else {
+                action = `
+                    <p class="mb-1">Prix : ${d.prix_vente.toFixed(2)} €</p>
+                    <p class="mb-1">Commission UpcycleConnect : ${d.commission.toFixed(2)} €</p>
+                    <p><strong>Total : ${d.total.toFixed(2)} €</strong></p>
+                    <button onclick="payerAnnonce(${d.annonce_id})" class="btn btn-success btn-sm">Payer ${d.total.toFixed(2)} €</button>`;
             }
-        });
+        } else if (d.statut === "ACCEPTEE") {
+            action = `<span class="text-success">Don : rien à payer</span>`;
+        }
 
-        if (!annonces.length) tableau.innerHTML = "<tr><td colspan='6'>Vous n'avez pas encore d'annonce.</td></tr>";
-    } catch (e) {
-        alert(e.message);
+        div.innerHTML += `
+            <div class="card mb-3">
+                <div class="card-body">
+                    <h5>${d.titre}</h5>
+                    <p>Statut : <strong>${statut}</strong></p>
+                    ${action}
+                </div>
+            </div>
+        `;
+    });
+
+
+}
+
+
+async function payerAnnonce(id){
+    if (!confirm("Procéder au paiement ?")) {
+        return;
+    }
+    const reponse = await fetch(`/paiement/ANNONCE/${id}`, {
+        method: "POST",
+        headers: { "Authorization": "Bearer " + token }
+    });
+    if (reponse.ok) {
+        const data = await reponse.json();
+        window.location.href = data.url;
+    } else {
+        await afficherResultat(reponse);
     }
 }
 
-document.getElementById("form-annonce").addEventListener("submit", async e => {
+//annonce
+async function chargerAnnonces() {
+    const reponse = await fetch("/mesannonces", {
+        headers: { "Authorization": "Bearer " + token }
+    });
+    const annonce = await reponse.json();
+    const tbody = document.getElementById("tableau-annonces");
+    tbody.innerHTML = "";
+    if (!annonce || annonce.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="text-muted">Aucune annonce pour l'instant.</td></tr>`;
+        return;
+    }
+    annonce.forEach(u => {
+        let prix = u.prix_vente + "€";
+        if (u.nature_annonce === "DON") {
+            prix = "Don";
+        }
+        const ligne = `
+            <tr>
+                <td>${u.titre}</td>
+                <td>${u.description}</td>
+                <td>${u.type_annonce}</td>
+                <td>${prix}</td>
+                <td>${u.statut}</td>
+                <td>
+                    <button onclick="supprimerAnnonce(${u.ID})" class="btn btn-danger btn-sm">Supprimer</button>
+                </td>
+            </tr>
+        `;
+        tbody.innerHTML += ligne;
+    });
+
+}
+
+
+async function supprimerAnnonce(id) {
+    if (!confirm("Voulez-vous vraiment supprimer cette annonce ?")) {
+        return;
+    }
+    await fetch(`/annonces/${id}`, {
+        method: "DELETE",
+        headers: { "Authorization": "Bearer " + token }
+    });
+    chargerAnnonces();
+}
+
+
+document.getElementById("form-annonce").addEventListener("submit", async function (e) {
     e.preventDefault();
 
-    const annonce = {
+    const nouvelAnnonce = {
         titre: document.getElementById("annonce-titre").value,
         description: document.getElementById("annonce-description").value,
         type_annonce: document.getElementById("annonce-type").value,
         nature_annonce: document.getElementById("annonce-nature").value,
-        prix_vente: Number(document.getElementById("annonce-prix").value)
+        prix_vente: parseFloat(document.getElementById("annonce-prix").value)
     };
 
-    try {
-        await api("/annonces", {
-            method: "POST",
-            body: JSON.stringify(annonce)
-        });
 
-        document.getElementById("annonce-message").textContent =
-            "Annonce créée. Elle est en attente de validation par un administrateur.";
+    const reponse = await fetch("/annonces", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "Authorization": "Bearer " + token
+        },
+        body: JSON.stringify(nouvelAnnonce)
+    });
 
-        e.target.reset();
-        chargerAnnonces();
-    } catch (err) {
-        document.getElementById("annonce-message").textContent = err.message;
-    }
+    await afficherResultat(reponse);
+    document.getElementById("form-annonce").reset();
+    champPrix.disabled = false
+    chargerAnnonces();
 });
 
-async function supprimerAnnonce(id) {
-    if (!confirm("Supprimer cette annonce ?")) return;
-
-    try {
-        await api("/annonces/" + id, { method: "DELETE" });
-        chargerAnnonces();
-    } catch (e) {
-        alert(e.message);
-    }
-}
+//conteneur
 
 async function chargerConteneurs() {
     const reponse = await fetch("/depotmesconteneurs", {
@@ -153,108 +292,37 @@ async function chargerConteneurs() {
     const tableau = document.getElementById("tableau-conteneurs");
     tableau.innerHTML = "";
 
-    if (depots.length === 0) {
+    if (!depots || depots.length === 0) {
         tableau.innerHTML = "<tr><td colspan='6'>Aucun dépôt pour le moment.</td></tr>";
         return;
     }
 
     depots.forEach(d => {
-        let justificatif = "";
+        let codeBarres = "En attente";
+        let codeOuverture = "En attente";
+        let justificatif = "-";
         if (d.statut === "VALIDE") {
-            justificatif = `
-                <img id="codebarres-${d.ID}" class="d-block mb-2" style="max-width:200px">
-                <button onclick="telechargerPDF(${d.ID})" class="btn btn-primary btn-sm">PDF</button>
-            `;
+            codeBarres = d.code_barres;
+            codeOuverture = d.code_ouverture;
+            justificatif = `<button onclick="telechargerPDF(${d.ID})" class="btn btn-primary btn-sm">PDF</button>`;
         }
         tableau.innerHTML += `
             <tr>
                 <td>${d.titre}</td>
                 <td>${d.description}</td>
                 <td>${d.statut}</td>
-                <td>${d.code_barres || "En attente"}</td>
-                <td>${d.code_ouverture || "En attente"}</td>
+                <td>${codeBarres}</td>
+                <td>${codeOuverture}</td>
                 <td>${justificatif}</td>
             </tr>`;
     });
-
-    //images sont chargées apres la boucle, sinon innerHTML += les efface
-    depots.forEach(d => {
-        if (d.statut === "VALIDE") {
-            chargerImageCodeBarres(d.ID);
-        }
-    });
 }
-
-
-async function chargerRecuperation() {
-    try {
-        const depots = await api("/professionnel/conteneurs");
-        const tableau = document.getElementById("tableau-recuperation");
-
-        tableau.innerHTML = "";
-
-        depots.forEach(d => {
-            tableau.innerHTML += `
-                <tr>
-                    <td>${d.titre}</td>
-                    <td>${d.description}</td>
-                    <td>${d.code_barres}</td>
-                    <td>
-                        <button onclick = "demanderRecuperation(${d.ID})" class ="btn btn-primary btn-sm">Demander </button>
-                    </td>
-                </tr>`;
-        });
-
-        if (!depots.length) {
-            tableau.innerHTML = "<tr><td colspan='4'>Aucun objet disponible.</td></tr>";
-        }
-
-    } catch (e) {
-        alert(e.message);
-    }
-}
-
-document.getElementById("form-conteneur").addEventListener("submit", async e => {
-    e.preventDefault();
-
-    const annonceID = Number(document.getElementById("conteneur-annonce").value);
-
-    try {
-        await api("/depotconteneurs", {
-            method: "POST",
-            body: JSON.stringify({ annonce_id: annonceID })
-        });
-
-        document.getElementById("conteneur-message").textContent =
-            "Demande de dépôt envoyée.";
-        e.target.reset();
-        chargerConteneurs();
-    } catch (err) {
-        document.getElementById("conteneur-message").textContent = err.message;
-    }
-});
 
 document.getElementById("actualiser-catalogue").addEventListener("click", chargerCatalogue);
 document.getElementById("actualiser-conteneurs").addEventListener("click", chargerConteneurs);
 
-async function demanderRecuperation(id) {
-    const reponse = await fetch("/professionnel/demandes-recuperation", {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json",
-            "Authorization": "Bearer " + token
-        },
-        body: JSON.stringify({ conteneur_id: id })
-    })
-    if (reponse.ok) {
-        alert("succes");
-    } else {
-        const data = await reponse.json();
-        alert(data.erreur);
-    }
-    chargerRecuperation();
-}
 
+//profil
 async function chargerProfil() {
     const reponse = await fetch("/profil", {
         headers: { "Authorization": "Bearer " + token }
@@ -296,6 +364,7 @@ document.getElementById("form-profil").addEventListener("submit", async function
     }
 });
 
+//demandes
 async function chargerMesDemandes() {
     const reponse = await fetch("/professionnel/mes-demandes", {
         headers: { "Authorization": "Bearer " + token }
@@ -304,7 +373,7 @@ async function chargerMesDemandes() {
     const div = document.getElementById("liste-mes-demandes");
     div.innerHTML = "";
 
-    if (demandes.length === 0) {
+    if (!demandes || demandes.length === 0) {
         div.innerHTML = `<p class="text-muted">Aucune demande pour l'instant.</p>`;
         return;
     }
@@ -355,15 +424,229 @@ async function confirmerRecuperation(id) {
     chargerMesDemandes();
 }
 
-const natureAnnoncePro = document.getElementById("annonce-nature");
-const champPrixPro = document.getElementById("annonce-prix");
+const natureAnnonce = document.getElementById("annonce-nature");
+const champPrix = document.getElementById("annonce-prix");
 
-natureAnnoncePro.addEventListener("change", function () {
-    if (natureAnnoncePro.value === "DON") {
-        champPrixPro.value = 0;
-        champPrixPro.disabled = true;
+natureAnnonce.addEventListener("change", function () {
+    if (natureAnnonce.value === "DON") {
+        champPrix.value = 0;
+        champPrix.disabled = true;
     } else {
-        champPrixPro.value = "";
-        champPrixPro.disabled = false;
+        champPrix.value = "";
+        champPrix.disabled = false;
     }
 });
+
+
+//projets
+async function chargerProjets() {
+    const reponse = await fetch("/projets", {
+        headers: { "Authorization": "Bearer " + token }
+    });
+    const div = document.getElementById("liste-projets");
+    div.innerHTML = "";
+    if (!reponse.ok) {
+        div.innerHTML = `<p class ="text-muted">Back pas encore finalisé</p>`;
+        return
+    }
+    const projet = await reponse.json();
+    tousLesProjets = projet
+    if (!projet || projet.length === 0) {
+        div.innerHTML = `<p class="text-muted">Aucun projet pour l'instant.</p>`;
+        return;
+    }
+
+    projet.forEach(p => {
+        let badge = ""
+        if (p.mis_en_avant) {
+            badge = `<span class="badge bg-warning text-dark">Mis en avant</span>`;
+        }
+        div.innerHTML += `
+    <div class="card mb-3">
+        <div class="card-body">
+            <h5 class="card-title">${p.titre} ${badge}</h5>
+            <p class="card-text">${p.description}</p>
+            <div class="progress mb-2">
+                <div class="progress-bar" style="width: ${p.avancement}%">${p.avancement} %</div>
+            </div>
+        </div>
+        <button onclick="preparerModificationProjet(${p.ID})" class="btn btn-warning btn-sm">Modifier</button>
+    </div>`;
+
+    });
+}
+
+
+let tousLesProjets = [];
+let idProjetEnModification = null;
+
+function preparerModificationProjet(id) {
+    const projet = tousLesProjets.find(p => p.ID === id);
+    idProjetEnModification = id;
+    document.getElementById("projet-titre").value = projet.titre;
+    document.getElementById("projet-description").value = projet.description;
+    document.getElementById("projet-avancement").value = projet.avancement;
+    document.getElementById("projet-avant").checked = projet.mis_en_avant;
+}
+
+
+document.getElementById("form-projet").addEventListener("submit", async function (e) {
+    e.preventDefault();
+
+    const nouveauProjet = {
+        titre: document.getElementById("projet-titre").value,
+        description: document.getElementById("projet-description").value,
+        avancement: parseFloat(document.getElementById("projet-avancement").value),
+        mis_en_avant: document.getElementById("projet-avant").checked
+    };
+
+    let reponse;
+    if (idProjetEnModification === null) {
+        reponse = await fetch("/projets", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Authorization": "Bearer " + token
+            },
+            body: JSON.stringify(nouveauProjet)
+        });
+    } else {
+        reponse = await fetch(`/projets/${idProjetEnModification}`, {
+            method: "PUT",
+            headers: {
+                "Content-Type": "application/json",
+                "Authorization": "Bearer " + token
+            },
+            body: JSON.stringify(nouveauProjet)
+        });
+        idProjetEnModification = null;
+    }
+
+    await afficherResultat(reponse);
+    document.getElementById("form-projet").reset();
+    chargerProjets();
+});
+
+// abonnement
+
+async function chargerAbonnement() {
+    const reponse = await fetch("/abonnement", {
+        headers: { "Authorization": "Bearer " + token }
+    });
+    const div = document.getElementById("mon-abonnement");
+    div.innerHTML = "";
+
+    if (!reponse.ok) {
+        div.innerHTML = `<p class="text-muted">Bientôt disponible.</p>`;
+        return;
+    }
+
+    const abonnement = await reponse.json();
+    if (!abonnement || !abonnement.formule) {
+        div.innerHTML = `<p class="text-muted">Aucun abonnement pour l'instant.</p>`;
+        return;
+    }
+
+    div.innerHTML = `
+        <div class="card" style="max-width:500px">
+            <div class="card-body">
+                <h5 class="card-title">Formule actuelle : ${abonnement.formule}</h5>
+                <p class="card-text">Début : ${abonnement.date_debut}</p>
+                <p class="card-text">Fin : ${abonnement.date_fin}</p>
+                <button onclick="resilierAbonnement()" class="btn btn-outline-danger btn-sm">Résilier</button>
+            </div>
+        </div>`;
+}
+
+async function choisirFormule(formule) {
+    const reponse = await fetch(`/abonnement`, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "Authorization": "Bearer " + token
+        },
+        body: JSON.stringify({ formule: formule })
+    });
+
+    await afficherResultat(reponse)
+    chargerAbonnement();
+}
+
+async function resilierAbonnement() {
+    if (!confirm("Voulez-vous vraiment resilier cet abonnement ?")) {
+        return;
+    }
+    await fetch(`/abonnement`, {
+        method: "DELETE",
+        headers: { "Authorization": "Bearer " + token }
+    });
+    chargerAbonnement();
+}
+
+//factures
+
+async function chargerFactures() {
+    const reponse = await fetch("/factures", {
+        headers: { "Authorization": "Bearer " + token }
+    });
+    const tbody = document.getElementById("tableau-factures");
+    tbody.innerHTML = "";
+    if (!reponse.ok) {
+        tbody.innerHTML = `<tr><td colspan="5" class="text-muted">Bientôt disponible.</td></tr>`;
+        return
+    }
+    const facture = await reponse.json();
+    if (!facture || facture.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="text-muted">Aucune facture pour l'instant.</td></tr>`;
+        return;
+    }
+    facture.forEach(f => {
+        const date = new Date(f.CreatedAt).toLocaleDateString("fr-FR")
+        const ligne = `
+            <tr>
+                <td>${f.ID}</td>
+                <td>${date}</td>
+                <td>${f.description}</td>
+                <td>${f.montant} € </td>
+                <td><button onclick="telechargerFacture(${f.ID})">Télécharger la facture</button></td>
+            </tr>
+        `;
+        tbody.innerHTML += ligne;
+    });
+
+}
+
+
+async function telechargerPDF(id) {
+    const reponse = await fetch(`/conteneur/${id}/pdf`, {
+        headers: { "Authorization": "Bearer " + token }
+    });
+
+    if (!reponse.ok) {
+        await afficherResultat(reponse);
+        return;
+    }
+
+    const fichier = await reponse.blob();
+    const lien = document.createElement("a");
+    lien.href = URL.createObjectURL(fichier);
+    lien.download = "justificatif-" + id + ".pdf";
+    lien.click();
+}
+
+async function telechargerFacture(id) {
+    const reponse = await fetch(`/factures/${id}/pdf`, {
+        headers: { "Authorization": "Bearer " + token }
+    });
+
+    if (!reponse.ok) {
+        await afficherResultat(reponse);
+        return;
+    }
+
+    const fichier = await reponse.blob();
+    const lien = document.createElement("a");
+    lien.href = URL.createObjectURL(fichier);
+    lien.download = "facture-" + id + ".pdf";
+    lien.click();
+}

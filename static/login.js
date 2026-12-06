@@ -32,3 +32,29 @@ document.getElementById("form-login").addEventListener("submit", async function 
     }
 
 });
+document.getElementById("form-register").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    const nouveauCompte = {
+        nom: document.getElementById("register-nom").value,
+        email: document.getElementById("register-email").value,
+        mot_de_passe: document.getElementById("register-mdp").value
+    };
+
+    const reponse = await fetch("/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(nouveauCompte)
+    });
+
+    const data = await reponse.json();
+
+    if (reponse.ok) {
+        document.getElementById("register-statut").textContent = "Compte créé, vous pouvez vous connecter.";
+        document.getElementById("form-register").reset();
+    } else {
+        document.getElementById("register-statut").textContent = data.erreur;
+    }
+});
+
+
+

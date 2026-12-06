@@ -50,6 +50,7 @@
                             data-i18n="accueil">Accueil</button></li>
                     <li class="nav-item"><button class="nav-link" data-section="depot" data-i18n="depot">Mes
                             annonces</button></li>
+                    <li class="nav-item"><button class="nav-link" data-section="demandes">Demandes pros</button></li>
                     <li class="nav-item"><button class="nav-link" data-section="catalogue"
                             data-i18n="catalogue">Catalogue</button></li>
                     <li class="nav-item"><button class="nav-link" data-section="conseil"
@@ -66,17 +67,14 @@
                     </li>
                     <li class="nav-item"><button class="nav-link" data-section="actualites"
                             data-i18n="actualites">Actualités</button></li>
-                    <li class="nav-item"><button class="nav-link" data-section="abonnement"
-                            data-i18n="abonnement">Abonnement</button></li>
                     <li class="nav-item"><button class="nav-link" data-section="factures"
                             data-i18n="factures">Factures</button></li>
+                    <li class="nav-item"><button class="nav-link" data-section="notifications">Notifications</button></li>
                     <li class="nav-item"><button class="nav-link" data-section="profil"
                             data-i18n="profil">Profil</button></li>
                 </ul>
                 <div class="d-flex align-items-center gap-1">
-                    <button class="btn btn-sm btn-outline-dark" onclick="traduire('fr')">FR</button>
-                    <button class="btn btn-sm btn-outline-dark" onclick="traduire('en')">EN</button>
-                    <button class="btn btn-sm btn-outline-dark" onclick="traduire('es')">ES</button>
+                    <span id ="selecteur-langues"></span>
                     <button class="btn btn-sm btn-outline-secondary ms-2" id="btn-logout"
                         data-i18n="deconnexion">Déconnexion</button>
                 </div>
@@ -85,30 +83,99 @@
     </nav>
 
     <main class="container mt-4 mb-5">
-
-        <!-- accuiel -->
+        <!-- Accueil -->
         <section id="section-accueil">
-            <h1><span data-i18n="bonjour">Bonjour</span> <span id="accueil-nom"></span></h1>
-            <div class="card mt-3" style="max-width:300px">
-                <div class="card-body text-center">
-                    <h5 class="card-title" data-i18n="monScore">Mon Score</h5>
-                    <p class="display-4" id="score-valeur">0</p>
-                    <p class="text-muted" data-i18n="points">points</p>
+
+            <h1>
+                <span data-i18n="bonjour">Bonjour</span>
+                <span id="accueil-nom"></span> 👋
+            </h1>
+            <p class="text-muted">Bienvenue dans votre espace UpcycleConnect.</p>
+
+            <!-- Tableau de bord -->
+            <div class="row mt-4">
+
+                <div class="col-md-3 mb-3">
+                    <div class="card text-center h-100">
+                        <div class="card-body">
+                            <h6 class="text-muted">Mon score</h6>
+                            <p class="display-5 mb-0" id="score-valeur">0</p>
+                            <small class="text-muted">points</small>
+                            <div class="progress mt-3">
+                                <div class="progress-bar" id="score-barre" role="progressbar" style="width: 0%">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-3 mb-3">
+                    <div class="card text-center h-100">
+                        <div class="card-body">
+                            <h6 class="text-muted">Mes annonces</h6>
+                            <p class="display-5 mb-0" id="accueil-nombre-annonces">0</p>
+                            <small class="text-muted">annonces publiées</small>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-3 mb-3">
+                    <div class="card text-center h-100">
+                        <div class="card-body">
+                            <h6 class="text-muted">Demandes reçues</h6>
+                            <p class="display-5 mb-0" id="accueil-nombre-demandes">0</p>
+                            <small class="text-muted">à consulter</small>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-3 mb-3">
+                    <div class="card text-center h-100">
+                        <div class="card-body">
+                            <h6 class="text-muted">Mes dépôts</h6>
+                            <p class="display-5 mb-0" id="accueil-nombre-depots">0</p>
+                            <small class="text-muted">dépôts en cours</small>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3 mb-3">
+                    <div class="card text-center h-100">
+                        <div class="card-body">
+                            <h6 class="text-muted">Déchets évités</h6>
+                            <p class="display-5 mb-0" id="impact-dechets">0</p>
+                            <small class="text-muted">kg</small>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-3 mb-3">
+                    <div class="card text-center h-100">
+                        <div class="card-body">
+                            <h6 class="text-muted">CO₂ évité</h6>
+                            <p class="display-5 mb-0" id="impact-co2">0</p>
+                            <small class="text-muted">kg</small>
+                        </div>
+                    </div>
                 </div>
             </div>
-            <div class="progress mt-3" style="max-width:300px">
-                <div class="progress-bar" id="score-barre" role="progressbar" style="width: 0%"></div>
-            </div>
-            <h2 class="mt-4" data-i18n="mesDepots">Mes dernières annonces</h2>
+
+            <!-- Dernières annonces -->
+            <h2 class="mt-4">Mes dernières annonces</h2>
             <div id="accueil-depots"></div>
-            <h2 class="mt-4" data-i18n="monPlanning">Mon planning</h2>
+
+
+            <!-- Planning -->
+            <h2 class="mt-4">Mon planning</h2>
             <div id="accueil-planning"></div>
-            <h2 class="mt-4" data-i18n="mesReservations">Mes réservations</h2>
+
+            <!-- Réservations -->
+            <h2 class="mt-4">Mes réservations</h2>
             <div id="accueil-reservations"></div>
+
         </section>
 
         <!-- annonces -->
-        <section id="section-depot" class="d-none">
+        <section id="section-depot">
             <h1 data-i18n="mesDepotsTitre">Mes annonces</h1>
             <div class="table-responsive">
                 <table class="table table-striped mt-3">
@@ -156,12 +223,19 @@
                     <input type="number" id="depot-prix" data-i18n-placeholder="phPrix" placeholder="Prix (€)"
                         class="form-control" step="0.01" min="0" required>
                 </div>
+                <p id="info-commission" class="text-muted small"></p>
                 <button type="submit" class="btn btn-primary" data-i18n="publierAnnonce">Publier l'annonce</button>
             </form>
         </section>
 
+        <!-- demandes des pros -->
+        <section id="section-demandes">
+            <h1>Demandes des professionnels</h1>
+            <div id="accueil-demandes"></div>
+        </section>
+
         <!-- catalogue -->
-        <section id="section-catalogue" class="d-none">
+        <section id="section-catalogue">
             <h1 data-i18n="catalogueTitre">Catalogue</h1>
             <div class="d-flex flex-wrap gap-2 mt-3">
                 <input type="text" id="recherche-catalogue" class="form-control" style="max-width:300px"
@@ -191,19 +265,19 @@
         </section>
 
         <!-- conseils -->
-        <section id="section-conseil" class="d-none">
+        <section id="section-conseil">
             <h1 data-i18n="conseilsTitre">Conseils</h1>
             <div id="liste-conseils"></div>
         </section>
 
         <!-- events -->
-        <section id="section-evenements" class="d-none">
+        <section id="section-evenements">
             <h1 data-i18n="evenementsTitre">Évènements</h1>
             <div id="liste-evenements-dispo"></div>
         </section>
 
         <!-- presta -->
-        <section id="section-prestations" class="d-none">
+        <section id="section-prestations">
             <h1 data-i18n="prestations">Prestations et formations</h1>
             <select id="filtre-prestations" class="form-control mb-3" style="max-width: 300px;">
                 <option value="" data-i18n="toutesOffres">Toutes les offres</option>
@@ -212,7 +286,7 @@
         </section>
 
         <!-- projets -->
-        <section id="section-projets" class="d-none">
+        <section id="section-projets">
             <h1 data-i18n="projetsTitre">Mes projets d'upcycling</h1>
             <form id="form-projet" class="mb-4" style="max-width:500px">
                 <input id="projet-titre" class="form-control mb-2" data-i18n-placeholder="phTitreProjet"
@@ -234,24 +308,21 @@
         </section>
 
         <!-- conteneur -->
-        <section id="section-conteneur" class="d-none">
+        <section id="section-conteneur">
             <h1 data-i18n="conteneurTitre">Dépôt en conteneur</h1>
-            <div id="liste-conteneur"></div>
+            <div id="liste-conteneurs"></div>
 
-            <h2 class="mt-4" data-i18n="demandesRecup">Demandes de récupération</h2>
-            <div id="liste-demandes"></div>
+        </section>
 
-            <h2 class="mt-4" data-i18n="demanderDepot">Demander un dépôt en conteneur</h2>
-            <form id="form-conteneur" style="max-width:500px">
-                <div class="mb-2">
-                    <select id="conteneur-annonce" class="form-control" required></select>
-                </div>
-                <button type="submit" class="btn btn-primary" data-i18n="envoyerDemande">Envoyer la demande</button>
-            </form>
+        <!-- notif-->
+        <section id="section-notifications">
+            <h1 data-i18n="notificationTitre">Notifications</h1>
+            <div id="liste-notifications"></div>
+
         </section>
 
         <!-- forum -->
-        <section id="section-forum" class="d-none">
+        <section id="section-forum">
             <h1 data-i18n="forumTitre">Forum de la communauté</h1>
 
             <div id="forum-liste">
@@ -281,50 +352,14 @@
         </section>
 
         <!-- actu -->
-        <section id="section-actualites" class="d-none">
+        <section id="section-actualites">
             <h1 data-i18n="actualitesTitre">Actualités</h1>
             <div id="liste-actualites"></div>
         </section>
 
-        <!-- abonnement -->
-        <section id="section-abonnement" class="d-none">
-            <h1 data-i18n="monAbonnement">Mon abonnement</h1>
-            <div id="mon-abonnement" class="mb-4"></div>
-
-            <h2 data-i18n="formules">Les formules</h2>
-            <div class="row">
-                <div class="col-md-4 mb-3">
-                    <div class="card p-3 h-100">
-                        <h4 data-i18n="gratuit">Gratuit</h4>
-                        <p class="display-6">0 €</p>
-                        <p data-i18n="descGratuit">Consultation du catalogue et dépôt d'annonces.</p>
-                        <button onclick="choisirFormule('GRATUIT')" class="btn btn-outline-primary mt-auto"
-                            data-i18n="choisir">Choisir</button>
-                    </div>
-                </div>
-                <div class="col-md-4 mb-3">
-                    <div class="card p-3 h-100">
-                        <h4>Pro</h4>
-                        <p class="display-6">15 € <span data-i18n="parMois">/ mois</span></p>
-                        <p data-i18n="descPro">Récupération en conteneur et projets d'upcycling.</p>
-                        <button onclick="choisirFormule('PRO')" class="btn btn-primary mt-auto"
-                            data-i18n="choisir">Choisir</button>
-                    </div>
-                </div>
-                <div class="col-md-4 mb-3">
-                    <div class="card p-3 h-100">
-                        <h4>Premium</h4>
-                        <p class="display-6">30 € <span data-i18n="parMois">/ mois</span></p>
-                        <p data-i18n="descPremium">Tout Pro + mise en avant des projets et alertes prioritaires.</p>
-                        <button onclick="choisirFormule('PREMIUM')" class="btn btn-success mt-auto"
-                            data-i18n="choisir">Choisir</button>
-                    </div>
-                </div>
-            </div>
-        </section>
 
         <!-- factures -->
-        <section id="section-factures" class="d-none">
+        <section id="section-factures">
             <h1 data-i18n="facturesTitre">Mes factures</h1>
             <div class="table-responsive">
                 <table class="table table-striped">
@@ -335,6 +370,7 @@
                             <th data-i18n="colDescription">Description</th>
                             <th data-i18n="colMontant">Montant</th>
                             <th>PDF</th>
+                            <th>Justificatif</th>
                         </tr>
                     </thead>
                     <tbody id="tableau-factures"></tbody>
@@ -343,7 +379,7 @@
         </section>
 
         <!-- profil -->
-        <section id="section-profil" class="d-none">
+        <section id="section-profil">
             <h1 data-i18n="monProfil">Mon profil</h1>
             <div class="card mb-4" style="max-width:500px">
                 <div class="card-body">
@@ -391,6 +427,7 @@
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script src="/static/particulier.js"></script>
+    <script src="langues.js"></script>
 </body>
 
 </html>

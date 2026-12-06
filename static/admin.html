@@ -36,6 +36,9 @@
                         <button class="nav-link" data-section="annonces">Annonces</button>
                     </li>
                     <li class="nav-item">
+                        <button class="nav-link" data-section="demandes-annonces">Demandes pro</button>
+                    </li>
+                    <li class="nav-item">
                         <button class="nav-link" data-section="depot" data-i18n="depot">Dépôts</button>
                     </li>
                     <li class="nav-item">
@@ -44,6 +47,19 @@
 
                     <li class="nav-item">
                         <button class="nav-link" data-section="conseil" data-i18n="conseil">Conseils</button>
+                    </li>
+                    <li class="nav-item">
+                        <button class="nav-link" data-section="notifications"
+                            data-i18n="notifications">Notifications</button>
+                    </li>
+                    <li class="nav-item">
+                        <button class="nav-link" data-section="formations" data-i18n="Formations">Formations</button>
+                    </li>
+                    <li class="nav-item">
+                        <button class="nav-link" data-section="abonnements" data-i18n="Abonnement">Abonnement</button>
+                    </li>
+                    <li class="nav-item">
+                        <button class="nav-link" data-section="factures" data-i18n="Factures">Factures</button>
                     </li>
                 </ul>
                 <button class="btn btn-sm btn-outline-dark" onclick="traduire('fr')">FR</button>
@@ -54,12 +70,12 @@
         </div>
     </nav>
 
-    
+
     <section id="section-utilisateurs">
         <div class="container mt-4">
             <h1>Administration UpcycleConnect</h1>
             <h2>Utilisateurs</h2>
-            
+
             <div class="table-responsive">
                 <table class="table table-striped">
                     <thead>
@@ -130,6 +146,25 @@
         </form>
     </section>
 
+    <section id="section-demandes-annonces">
+        <div class="container mt-4">
+            <h1>Demandes des professionnels</h1>
+            <div class="table-responsive">
+                <table class="table table-striped mt-3">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Annonce</th>
+                            <th>Professionnel</th>
+                            <th>Statut</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableau-demandes-annonces"></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
     <section id="section-prestations">
         <div class="container mt-4">
             <h2>Prestation</h2>
@@ -160,7 +195,11 @@
                 <input type="text" id="presta-description" placeholder="Description" class="form-control" required>
             </div>
             <div class="mb-2">
-                <input type="text" id="presta-TypeOffre" placeholder="Type d'Offre" class="form-control" required>
+                <select id="presta-TypeOffre" class="form-control" required>
+                    <option value="">Choisir un type d'offre</option>
+                    <option value="FORMATION">Formation</option>
+                    <option value="PRESTATION">Prestation</option>
+                </select>
             </div>
             <div class="mb-2">
                 <input type="number" id="presta-Tarif" placeholder="Tarif" class="form-control" required step="0.01">
@@ -182,6 +221,7 @@
                         <tr>
                             <th>ID</th>
                             <th>Titre</th>
+                            <th>Description</th>
                             <th>Date</th>
                             <th>Durée</th>
                             <th>Capacité Maximum</th>
@@ -309,6 +349,103 @@
             </div>
         </div>
     </section>
+
+    <section id="section-notifications">
+        <h2 class="mt-4">Envoyer une notifications</h2>
+        <form id="form-notification">
+            <div class="form-group mb-2">
+                <label for="notif-type">Destinataire</label>
+                <select id="notif-type" class="form-control">
+                    <option value="utilisateur">Un utilisateur</option>
+                    <option value="role">Tous les utilisateurs d'un rôle</option>
+                </select>
+            </div>
+            <div class="form-group mb-2">
+                <label for="notif-utilisateur">Id de l'utilisateur</label>
+                <select id="notif-utilisateur" class="form-control"></select>
+            </div>
+            <div class="form-group mb-2">
+                <label for="notif-role">Rôle</label>
+                <select id="notif-role" class="form-control">
+                    <option value="particulier">Particuliers</option>
+                    <option value="professionnel">Professionnels</option>
+                    <option value="salarie">Salariés</option>
+                </select>
+            </div>
+            <div class="form-group mb-2">
+                <label for="notif-titre">Titre</label>
+                <input type="text" id="notif-titre" class="form-control" required>
+            </div>
+            <div class="form-group mb-2">
+                <label for="notif-message">Message</label>
+                <textarea id="notif-message" class="form-control" required></textarea>
+            </div>
+            <button type="submit" class="btn btn-success">Envoyer</button>
+        </form>
+    </section>
+
+
+    <section id="section-formations">
+        <div class="container mt-4">
+            <h1>Formations </h1>
+            <div class="table-responsive">
+                <table class="table table-striped mt-3">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Nom</th>
+                            <th>Description</th>
+                            <th>Tarif</th>
+                            <th>Places</th>
+                            <th>Statut</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableau-formations"></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+    <section id="section-abonnements">
+        <div class="container mt-4">
+            <h1>Abonnements</h1>
+            <div class="table-responsive">
+                <table class="table table-striped mt-3">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Utilisateur</th>
+                            <th>Formule</th>
+                            <th>Début</th>
+                            <th>Fin</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableau-abonnements"></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <section id="section-factures">
+        <div class="container mt-4">
+            <h1>Factures</h1>
+            <div class="table-responsive">
+                <table class="table table-striped mt-3">
+                    <thead>
+                        <tr>
+                            <th>N°</th>
+                            <th>Utilisateur</th>
+                            <th>Date</th>
+                            <th>Description</th>
+                            <th>Montant</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableau-factures-admin"></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script src="/static/app.js"></script>

@@ -5,11 +5,14 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
 	"github.com/joho/godotenv"
+	"github.com/stripe/stripe-go/v82"
 
+	"math"
 	"math/rand"
 
 	"image/png"
@@ -30,13 +33,23 @@ var db *gorm.DB
 
 func main() {
 	godotenv.Load("variables.env")
+
+	stripe.Key = os.Getenv("STRIPE_SECRET")
+	if stripe.Key == "" {
+		log.Fatal("Erreur")
+	}
+	log.Println("clé chargé correctement ")
 	cleSecrete = []byte(os.Getenv("JWT_SECRET"))
 	if len(cleSecrete) < 16 {
 		log.Fatal("JWT_SECRET manquant ou trop court")
 	}
 	var err error
-	//gorm.Open... = ouvre ou crée un fichier novarem.db qui sera la BDD, gestion des erreurs
-	db, err = gorm.Open(sqlite.Open("novarem.db"), &gorm.Config{})
+	//ouvre ou crée la BDD SQLite (chemin lu dans DB_PATH, sinon novarem.db)
+	dbPath := os.Getenv("DB_PATH")
+	if dbPath == "" {
+		dbPath = "novarem.db"
+	}
+	db, err = gorm.Open(sqlite.Open(dbPath), &gorm.Config{})
 	if err != nil {
 		panic("Impossible de se connecter à la BDD")
 	}
@@ -51,6 +64,17 @@ func main() {
 	db.AutoMigrate(&Inscription{})
 	db.AutoMigrate(&DepotConteneur{})
 	db.AutoMigrate(&DemandeRecuperation{})
+	db.AutoMigrate(&Transaction{})
+	db.AutoMigrate(&Formation{})
+	db.AutoMigrate(&DemandeAnnonce{})
+	db.AutoMigrate(&Reservation{})
+	db.AutoMigrate(&Facture{})
+	db.AutoMigrate(&Actualite{})
+	db.AutoMigrate(&SujetForum{})
+	db.AutoMigrate(&MessageForum{})
+	db.AutoMigrate(&Notification{})
+	db.AutoMigrate(&Projet{})
+	db.AutoMigrate(&Abonnement{})
 
 	fmt.Println("BDD table Utilisateur créée avec succès")
 
@@ -98,29 +122,78 @@ func main() {
 	r.PUT("/profil", authConnecte(), modifierProfil)
 	r.GET("/score", authConnecte(), getScore)
 
+	r.PUT("/tutoriel-vu", authConnecte(), tutorielVU)
+
 	r.GET("/conseils", getConseils)
 	r.POST("/conseils", authAdminOuSalarie(), creerConseil)
 	r.DELETE("/conseils/:id", authAdminOuSalarie(), supprimerConseil)
-	r.POST("/conseils/:id", authAdminOuSalarie(), modifierConseil)
+	r.PUT("/conseils/:id", authAdminOuSalarie(), modifierConseil)
+
+	r.GET("/actualites", getActualites)
+	r.POST("/actualites", authAdminOuSalarie(), creerActualite)
+	r.PUT("/actualites/id", authAdminOuSalarie(), modifierActualite)
+	r.DELETE("/actualites/:id", authAdminOuSalarie(), supprimerActualite)
 
 	r.POST("/inscriptions", authConnecte(), sInscrire)
 	r.GET("/mes-inscriptions", authConnecte(), getMesInscriptions)
 
 	r.GET("/depotconteneurs", authAdmin(), getConteneur)
 	r.GET("/depotmesconteneurs", authConnecte(), getmesConteneur)
-	r.POST("/depotconteneurs", authConnecte(), creerConteneur)
 	r.PUT("/depotconteneurs/:id", authAdmin(), modifierConteneur)
 	r.DELETE("/depotconteneurs/:id", authConnecte(), supprimerConteneur)
-	r.GET("/professionnel/conteneurs", authConnecte(), authProfessionnel(), getConteneurARecuperer)
-	r.GET("/mes-demandes-recuperation", authConnecte(), getMesDemandesRecuperation)
-	r.PUT("/demandes-recuperation/:id", authConnecte(), repondreDemandeRecuperation)
 
 	r.GET("/conteneur/:id/pdf", authConnecte(), genererPDFConteneur)
-	r.GET("/demandes-recuperation", authAdmin(), getMesDemandesRecuperation)
+	r.GET("/demandes-recuperation", authAdmin(), getDemandesRecuperation)
+	r.GET("/conteneur/:id/code-barres", authConnecte(), afficherCodeBarres)
 
-	r.POST("/professionnel/demandes-recuperation", authConnecte(), authProfessionnel(), creerDemandesRecuperation)
 	r.GET("/professionnel/mes-demandes", authConnecte(), authProfessionnel(), getMesDemandesPro)
-	r.PUT("/professionnel/demandes/:id/recuperer", authConnecte(), authProfessionnel(),confirmerRecuperation)
+	r.PUT("/professionnel/demandes/:id/recuperer", authConnecte(), authProfessionnel(), confirmerRecuperation)
+
+	r.POST("/formations", authAdminOuSalarie(), creerFormation)
+	r.GET("/formations", getFormations)
+	r.PUT("/formations/:id/validation", authAdmin(), validerFormation)
+	r.GET("/admin/formations", authAdmin(), getToutesFormations)
+	r.GET("/mes-formations", authAdminOuSalarie(), getMesFormations)
+
+	r.POST("/paiement/:type/:id", authConnecte(), payerElement)
+	r.GET("/paiement/succes", paiementSucces)
+	r.GET("/paiement/annulation", paiementAnnulation)
+
+	r.POST("/professionnel/demandes-annonces", authConnecte(), authProfessionnel(), creerDemandeAnnonce)
+	r.GET("/mes-demandes-annonces", authConnecte(), getMesDemandesAnnonces)
+	r.PUT("/demandes-annonces/:id", authConnecte(), repondreDemandeAnnonce)
+	r.GET("/professionnel/mes-demandes-annonces", authConnecte(), authProfessionnel(), getMesDemandesAnnoncesPro)
+
+	r.GET("/admin/demandes-annonces", authAdmin(), getDemandesAnnoncesAdmin)
+
+	r.POST("/reservations", authConnecte(), creerReservation)
+	r.GET("/mes-reservations", authConnecte(), getMesReservations)
+
+	r.GET("/factures", authConnecte(), getMesFactures)
+	r.GET("/factures/:id/pdf", authConnecte(), telechargerFacture)
+
+	r.GET("/forum/sujets", authConnecte(), getTousLesSujets)
+	r.POST("/forum/sujets", authConnecte(), creerSujet)
+	r.GET("/forum/sujets/:id/messages", authConnecte(), SujetMessage)
+	r.POST("/forum/sujets/:id/messages", authConnecte(), repondreMessage)
+	r.DELETE("/forum/messages/:id", authAdminOuSalarie(), modererforum)
+
+	r.GET("/impact", authConnecte(), getImpact)
+
+	r.GET("/langues", getLangues)
+
+	r.POST("/admin/notifications", authAdmin(), envoyerNotification)
+	r.GET("/notifications", authConnecte(), getMesNotifications)
+	r.PUT("/notifications/:id/lu", authConnecte(), marquerNotificationLue)
+
+	r.GET("/projets", authConnecte(), getMesProjets)
+	r.POST("/projets", authConnecte(), creerProjet)
+	r.PUT("/projets/:id", authConnecte(), modifierProjet)
+	r.DELETE("/projets/:id", authConnecte(), supprimerProjet)
+
+	r.GET("/abonnement", authConnecte(), authProfessionnel(), getMonAbonnement)
+	r.POST("/abonnement", authConnecte(), authProfessionnel(), choisirAbonnement)
+	r.DELETE("/abonnement", authConnecte(), authProfessionnel(), resilierAbonnement)
 
 	r.Run(":8080")
 }
@@ -141,6 +214,14 @@ func creerUtilisateur(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"erreur": "données incorrects"})
 		return
 	}
+
+	if nouvel.MotDePasse == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"erreur": "mot de passe vide"})
+		return
+	}
+
+	nouvel.ID = 0
+	nouvel.Actif = true
 
 	//transorme le mdp  en hash
 	hash, err := bcrypt.GenerateFromPassword([]byte(nouvel.MotDePasse), bcrypt.DefaultCost)
@@ -401,6 +482,9 @@ func authAdminOuSalarie() gin.HandlerFunc {
 			return
 		}
 
+		c.Set("userID", float64(utilisateur.ID))
+		c.Set("role", utilisateur.Role)
+
 		c.Next()
 	}
 }
@@ -491,6 +575,7 @@ func modifierCategorie(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"erreur": "catégories introuvables"})
 		return
 	}
+
 	if err := c.ShouldBindJSON(&categoriePresta); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"erreur": "données invalides"})
 		return
@@ -572,29 +657,76 @@ func getPlacesEvenement(c *gin.Context) {
 
 func creerEvenement(c *gin.Context) {
 	var nouvel Evenement
+
 	if err := c.ShouldBindJSON(&nouvel); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"erreur": " données incorrectes"})
+		c.JSON(http.StatusBadRequest, gin.H{"erreur": "données incorrectes"})
 		return
 	}
+
+	// Vérifier que la formation existe
+	var formation Formation
+	if err := db.First(&formation, nouvel.FormationID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{
+			"erreur":            "formation introuvable",
+			"formation_id_recu": nouvel.FormationID,
+		})
+		return
+	}
+	if formation.Statut != "VALIDEE" {
+		c.JSON(http.StatusForbidden, gin.H{"erreur": "formation non validée"})
+		return
+	}
+
+	nouvel.Titre = formation.Nom
+	nouvel.Description = formation.Description
+	nouvel.Tarif = formation.Tarif
+
+	var deja Evenement
+	if err := db.Where("formation_id = ?", nouvel.FormationID).First(&deja).Error; err == nil {
+		c.JSON(http.StatusConflict, gin.H{"erreur": "cette formation a déjà un évènements"})
+		return
+	}
+
 	if err := db.Create(&nouvel).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"erreur": "création impossible"})
 		return
 	}
+
 	c.JSON(http.StatusCreated, nouvel)
+}
+
+func getToutesFormations(c *gin.Context) {
+	var formations []Formation
+	db.Find(&formations)
+	c.JSON(http.StatusOK, formations)
+}
+
+func getMesFormations(c *gin.Context) {
+	userID, _ := c.Get("userID")
+	var formations []Formation
+	db.Where("utilisateur_id = ?", uint(userID.(float64))).Find(&formations)
+	c.JSON(http.StatusOK, formations)
 }
 
 func modifierEvenement(c *gin.Context) {
 	id := c.Param("id")
 	var evenement Evenement
+
 	if err := db.First(&evenement, id).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"erreur": "évènements introuvables"})
+		c.JSON(http.StatusNotFound, gin.H{"erreur": "événement introuvable"})
 		return
 	}
+
 	if err := c.ShouldBindJSON(&evenement); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"erreur": "données invalides"})
 		return
 	}
-	db.Save(&evenement)
+
+	if err := db.Save(&evenement).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"erreur": "modification impossible"})
+		return
+	}
+
 	c.JSON(http.StatusOK, evenement)
 }
 
@@ -863,6 +995,60 @@ func modifierConseil(c *gin.Context) {
 	c.JSON(http.StatusOK, conseil)
 }
 
+func getActualites(c *gin.Context) {
+	var actualites []Actualite
+	db.Find(&actualites)
+	c.JSON(http.StatusOK, actualites)
+}
+
+func creerActualite(c *gin.Context) {
+	var nouvel Actualite
+	if err := c.ShouldBindJSON(&nouvel); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"erreur": " données incorrectes"})
+		return
+	}
+	if err := db.Create(&nouvel).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"erreur": "création impossible"})
+		return
+	}
+	c.JSON(http.StatusCreated, nouvel)
+}
+
+func supprimerActualite(c *gin.Context) {
+	id := c.Param("id")
+	if err := db.Delete(&Actualite{}, id).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"erreur": "suppression impossible"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "actualité supprimée"})
+}
+func modifierActualite(c *gin.Context) {
+	id := c.Param("id")
+	var actualite Actualite
+	if err := db.First(&actualite, id).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"erreur": "actualité introuvable"})
+		return
+	}
+
+	var input struct {
+		Titre   string `json:"titre"`
+		Contenu string `json:"contenu"`
+	}
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"erreur": "données invalides"})
+		return
+	}
+
+	actualite.Titre = input.Titre
+	actualite.Contenu = input.Contenu
+
+	if err := db.Save(&actualite).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"erreur": "erreur lors de la modification"})
+		return
+	}
+	c.JSON(http.StatusOK, actualite)
+}
+
 func sInscrire(c *gin.Context) {
 	userID, _ := c.Get("userID")
 
@@ -882,6 +1068,10 @@ func sInscrire(c *gin.Context) {
 	var evenement Evenement
 	if err := db.First(&evenement, inscription.EvenementID).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"erreur": "événement introuvable"})
+		return
+	}
+	if evenement.Tarif > 0 {
+		c.JSON(http.StatusForbidden, gin.H{"erreur": "cet évnement est payant"})
 		return
 	}
 	var nb int64
@@ -918,7 +1108,7 @@ func getMesInscriptions(c *gin.Context) {
 
 func getConteneur(c *gin.Context) {
 	var conteneur []DepotConteneur
-	db.Find(&conteneur)
+	db.Omit("code_ouverture", "code_barres").Find(&conteneur)
 	c.JSON(http.StatusOK, conteneur)
 }
 
@@ -1083,7 +1273,6 @@ func getConteneurARecuperer(c *gin.Context) {
 	c.JSON(http.StatusOK, depots)
 }
 
-
 func creerDemandesRecuperation(c *gin.Context) {
 	var input struct {
 		ConteneurID uint `json:"conteneur_id"`
@@ -1200,6 +1389,12 @@ func afficherCodeBarres(c *gin.Context) {
 		c.JSON(http.StatusForbidden, gin.H{"erreur": "conteneur non validé"})
 		return
 	}
+	userIDvaleur, _ := c.Get("userID")
+	userID := uint(userIDvaleur.(float64))
+	if conteneur.UtilisateurID != userID {
+		c.JSON(http.StatusForbidden, gin.H{"erreur": "ce conteneur ne vous appartient pas "})
+		return
+	}
 
 	code, err := code128.Encode(conteneur.CodeBarres)
 	if err != nil {
@@ -1242,7 +1437,6 @@ func getMesDemandesPro(c *gin.Context) {
 			"ID":             d.ID,
 			"statut":         d.Statut,
 			"titre":          conteneur.Titre,
-			"code_barres":    conteneur.CodeBarres,
 			"code_ouverture": code,
 		})
 	}
@@ -1277,6 +1471,10 @@ func confirmerRecuperation(c *gin.Context) {
 
 	var conteneur DepotConteneur
 	db.First(&conteneur, demande.ConteneurID)
+	if conteneur.Statut != "VALIDE" {
+		c.JSON(http.StatusConflict, gin.H{"erreur": " depot pas validé par l'admin "})
+		return
+	}
 
 	//on verifie que le code scanné est bien celui de l'objet
 	if input.CodeBarres != conteneur.CodeBarres {
@@ -1296,4 +1494,811 @@ func getDemandesRecuperation(c *gin.Context) {
 	var demandes []DemandeRecuperation
 	db.Find(&demandes)
 	c.JSON(http.StatusOK, demandes)
+}
+
+func creerFormation(c *gin.Context) {
+	var formation Formation
+	if err := c.ShouldBindJSON(&formation); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"erreur": "données incorrectes"})
+		return
+	}
+
+	formation.Statut = "EN_ATTENTE"
+	userID, _ := c.Get("userID")
+	formation.UtilisateurID = uint(userID.(float64))
+	formation.ID = 0
+
+	if err := db.Create(&formation).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"erreur": "création impossible"})
+		return
+	}
+
+	c.JSON(http.StatusCreated, formation)
+
+}
+
+func getFormations(c *gin.Context) {
+	var formation []Formation
+	if err := db.Where("statut = ?", "VALIDEE").Find(&formation).Error; err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"erreur": "récupérations impossible"})
+		return
+	}
+	c.JSON(http.StatusOK, formation)
+}
+
+func validerFormation(c *gin.Context) {
+	id := c.Param("id")
+	var formation Formation
+	if err := db.First(&formation, id).Error; err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"erreur": "formation introuvabke"})
+		return
+	}
+
+	var demande struct {
+		Statut string `json:"statut"`
+	}
+
+	if err := c.ShouldBindJSON(&demande); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"erreur": "données incorrectes"})
+		return
+	}
+
+	if demande.Statut != "VALIDEE" && demande.Statut != "REFUSEE" {
+		c.JSON(http.StatusBadRequest, gin.H{"erreur": "statut invalide"})
+		return
+
+	}
+
+	formation.Statut = demande.Statut
+
+	if err := db.Save(&formation).Error; err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"erreur": "validation impossible"})
+		return
+	}
+	c.JSON(http.StatusOK, formation)
+
+}
+
+func creerDemandeAnnonce(c *gin.Context) {
+	var demande DemandeAnnonce
+
+	if err := c.ShouldBindJSON(&demande); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"erreur": "données invalides"})
+		return
+	}
+
+	userID, _ := c.Get("userID")
+	professionnelID := uint(userID.(float64))
+
+	var annonce Annonce
+	if err := db.First(&annonce, demande.AnnonceID).Error; err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"erreur": "annonce introuvable"})
+		return
+	}
+
+	if annonce.UtilisateurID == professionnelID {
+		c.JSON(http.StatusForbidden, gin.H{"erreur": "vous ne pouvez pas demander votre propre annonce"})
+		return
+	}
+
+	if annonce.Statut != "VALIDE" {
+		c.JSON(http.StatusForbidden, gin.H{"erreur": "annonce indisponible"})
+		return
+	}
+
+	var existante DemandeAnnonce
+	if err := db.Where("annonce_id = ? AND professionnel_id = ? AND statut = ?", demande.AnnonceID, professionnelID, "EN_ATTENTE").First(&existante).Error; err == nil {
+		c.JSON(http.StatusConflict, gin.H{"erreur": "vous avez déjà une demande en attente"})
+		return
+	}
+
+	nouvelleDemande := DemandeAnnonce{
+		AnnonceID:       annonce.ID,
+		ProfessionnelID: professionnelID,
+		ParticulierID:   annonce.UtilisateurID,
+		Statut:          "EN_ATTENTE",
+	}
+
+	if err := db.Create(&nouvelleDemande).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"erreur": "impossible de créer la demande"})
+		return
+	}
+
+	c.JSON(http.StatusCreated, nouvelleDemande)
+}
+
+func getMesDemandesAnnonces(c *gin.Context) {
+	userID, _ := c.Get("userID")
+	particulierID := uint(userID.(float64))
+
+	var demandes []DemandeAnnonce
+
+	if err := db.Where("particulier_id = ?", particulierID).Order("created_at DESC").Find(&demandes).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"erreur": "impossible de recuperer  les demande"})
+		return
+	}
+	c.JSON(http.StatusOK, demandes)
+
+}
+
+func repondreDemandeAnnonce(c *gin.Context) {
+	id := c.Param("id")
+
+	var demande DemandeAnnonce
+	if err := db.First(&demande, id).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"erreur": "Demande introuvable"})
+		return
+	}
+
+	userID, _ := c.Get("userID")
+	particulierID := uint(userID.(float64))
+
+	if demande.ParticulierID != particulierID {
+		c.JSON(http.StatusForbidden, gin.H{"erreur": "Vous ne pouvez pas répondre à cette demande"})
+		return
+	}
+
+	if demande.Statut != "EN_ATTENTE" {
+		c.JSON(http.StatusBadRequest, gin.H{"erreur": "Cette demande a déjà été traitée"})
+		return
+	}
+
+	var reponse struct {
+		Statut string `json:"statut"`
+	}
+
+	if err := c.ShouldBindJSON(&reponse); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"erreur": "Réponse invalide"})
+		return
+	}
+
+	if reponse.Statut != "ACCEPTEE" && reponse.Statut != "REFUSEE" {
+		c.JSON(http.StatusBadRequest, gin.H{"erreur": "Statut invalide"})
+		return
+	}
+	var annonce Annonce
+	if err := db.First(&annonce, demande.AnnonceID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"erreur": "annonce introuvable"})
+		return
+	}
+
+	if reponse.Statut == "ACCEPTEE" && annonce.Statut != "VALIDE" {
+		c.JSON(http.StatusConflict, gin.H{"erreur": "cette annonce n'est plus disponible"})
+		return
+	}
+
+	err := db.Transaction(func(tx *gorm.DB) error {
+		demande.Statut = reponse.Statut
+		if err := tx.Save(&demande).Error; err != nil {
+			return err
+		}
+		if reponse.Statut != "ACCEPTEE" {
+			return nil
+		}
+
+		// l'annonce disparaît du catalogue
+		if err := tx.Model(&annonce).Update("statut", "RESERVEE").Error; err != nil {
+			return err
+		}
+
+		// les autres pros sont refusés automatiquement
+		if err := tx.Model(&DemandeAnnonce{}).
+			Where("annonce_id = ? AND id <> ? AND statut = ?", demande.AnnonceID, demande.ID, "EN_ATTENTE").
+			Update("statut", "REFUSEE").Error; err != nil {
+			return err
+		}
+
+		// dépôt en attente de validation par l'admin
+		depot := DepotConteneur{
+			Titre:           annonce.Titre,
+			Description:     annonce.Description,
+			Statut:          "EN_ATTENTE",
+			UtilisateurID:   particulierID,
+			AnnonceID:       annonce.ID,
+			ProfessionnelID: demande.ProfessionnelID,
+		}
+		if err := tx.Create(&depot).Error; err != nil {
+			return err
+		}
+
+		// demande de récupération du pro (utilisée pour le scan)
+		recup := DemandeRecuperation{
+			ConteneurID:     depot.ID,
+			ProfessionnelID: demande.ProfessionnelID,
+			ParticulierID:   particulierID,
+			Statut:          "ACCEPTEE",
+		}
+		return tx.Create(&recup).Error
+	})
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"erreur": "Impossible d'enregistrer la réponse"})
+		return
+	}
+
+	c.JSON(http.StatusOK, demande)
+}
+
+func getMesDemandesAnnoncesPro(c *gin.Context) {
+	userID, _ := c.Get("userID")
+	professionnelID := uint(userID.(float64))
+
+	var demandes []DemandeAnnonce
+	if err := db.Where("professionnel_id = ?", professionnelID).Order("created_at DESC").Find(&demandes).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"erreur": "Impossible de récupérer vos demandes"})
+		return
+	}
+
+	resultat := []gin.H{}
+	for _, d := range demandes {
+		var annonce Annonce
+		db.First(&annonce, d.AnnonceID)
+
+		//le pro a deja paye ?
+		paye := false
+		var transaction Transaction
+		if err := db.Where("type_achat = ? AND element_id = ? AND utilisateur_id = ? AND statut = ?", "ANNONCE", d.AnnonceID, professionnelID, "REUSSI").First(&transaction).Error; err == nil {
+			paye = true
+		}
+
+		commission := math.Round(annonce.PrixVente*0.10*100) / 100
+
+		resultat = append(resultat, gin.H{
+			"ID":             d.ID,
+			"annonce_id":     d.AnnonceID,
+			"statut":         d.Statut,
+			"titre":          annonce.Titre,
+			"nature_annonce": annonce.NatureAnnonce,
+			"prix_vente":     annonce.PrixVente,
+			"commission":     commission,
+			"total":          math.Round((annonce.PrixVente+commission)*100) / 100,
+			"paye":           paye,
+		})
+	}
+	c.JSON(http.StatusOK, resultat)
+}
+
+func getDemandesAnnoncesAdmin(c *gin.Context) {
+	var demandes []DemandeAnnonce
+	db.Order("created_at DESC").Find(&demandes)
+	c.JSON(http.StatusOK, demandes)
+
+}
+
+func creerReservation(c *gin.Context) {
+	userID, _ := c.Get("userID")
+
+	var reservation Reservation
+	if err := c.ShouldBindJSON(&reservation); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"erreur": "données incorrectes"})
+		return
+	}
+
+	var prestation Prestation
+	if err := db.First(&prestation, reservation.PrestationID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"erreur": "prestation introuvable"})
+		return
+	}
+
+	if prestation.Tarif > 0 {
+		c.JSON(http.StatusForbidden, gin.H{"erreur": "cette prestation est payante"})
+		return
+	}
+	reservation.ID = 0
+	reservation.UtilisateurID = uint(userID.(float64))
+	if err := db.Create(&reservation).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"erreur": "reservation impossible"})
+		return
+	}
+	c.JSON(http.StatusCreated, reservation)
+}
+
+func getMesReservations(c *gin.Context) {
+	userID, _ := c.Get("userID")
+	var reservations []Reservation
+	db.Where("utilisateur_id = ? ", uint(userID.(float64))).Find(&reservations)
+	c.JSON(http.StatusOK, reservations)
+}
+
+func getMesFactures(c *gin.Context) {
+	userID, _ := c.Get("userID")
+	id := uint(userID.(float64))
+
+	var factures []Facture
+	db.Where("acheteur_id = ? OR vendeur_id = ? ", id, id).Find(&factures)
+
+	c.JSON(http.StatusOK, factures)
+}
+
+func telechargerFacture(c *gin.Context) {
+	id := c.Param("id")
+	userID, _ := c.Get("userID")
+	role, _ := c.Get("role")
+
+	var facture Facture
+	if err := db.First(&facture, id).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"erreur": "facture introuvable"})
+		return
+	}
+
+	moi := uint(userID.(float64))
+	if role != "admin" && facture.AcheteurID != moi && facture.VendeurID != moi {
+		c.JSON(http.StatusForbidden, gin.H{"erreur": "accès refusé"})
+		return
+	}
+
+	pdf := gofpdf.New("P", "mm", "A4", "")
+	pdf.AddPage()
+	pdf.SetFont("Arial", "B", 16)
+	pdf.Cell(40, 10, "Facture - UpcycleConnect")
+	pdf.Ln(20)
+
+	pdf.SetFont("Arial", "", 12)
+	pdf.Cell(40, 10, fmt.Sprintf("Facture no %d", facture.ID))
+	pdf.Ln(10)
+	pdf.Cell(40, 10, "Date : "+facture.CreatedAt.Format("02/01/2006"))
+	pdf.Ln(10)
+	pdf.Cell(40, 10, "Description : "+facture.Description)
+	pdf.Ln(10)
+	pdf.Cell(40, 10, fmt.Sprintf("Montant : %.2f EUR", facture.Montant))
+
+	c.Header("Content-Type", "application/pdf")
+	pdf.Output(c.Writer)
+}
+
+func getTousLesSujets(c *gin.Context) {
+	sujets := []SujetForum{}
+	if err := db.Order("created_at DESC").Find(&sujets).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"erreur": "impossible de recuperer les sujets"})
+		return
+	}
+	c.JSON(http.StatusOK, sujets)
+
+}
+
+func creerSujet(c *gin.Context) {
+	var input struct {
+		Titre   string `json:"titre"`
+		Contenu string `json:"contenu"`
+	}
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"erreur": "données incorrectes"})
+		return
+	}
+	if input.Titre == "" || input.Contenu == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"erreur": "titre et contenu requis"})
+		return
+	}
+
+	// l'auteur vient de l'utilisateur connecté, jamais du JSON
+	userID, _ := c.Get("userID")
+	var utilisateur Utilisateur
+	if err := db.First(&utilisateur, uint(userID.(float64))).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"erreur": "utilisateur introuvable"})
+		return
+	}
+
+	nouvel := SujetForum{
+		Titre:     input.Titre,
+		Contenu:   input.Contenu,
+		AuteurID:  utilisateur.ID,
+		AuteurNom: utilisateur.Nom,
+	}
+	if err := db.Create(&nouvel).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"erreur": "création impossible"})
+		return
+	}
+	c.JSON(http.StatusCreated, nouvel)
+}
+
+func SujetMessage(c *gin.Context) {
+	messages := []MessageForum{}
+	if err := db.Where("sujet_id = ?", c.Param(("id"))).Order("created_at ASC").Find(&messages).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"erreur": "impossible de recuperer les messages"})
+		return
+	}
+	c.JSON(http.StatusOK, messages)
+
+}
+
+func repondreMessage(c *gin.Context) {
+	var input struct {
+		Contenu string `json:"contenu"`
+	}
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"erreur": "données incorrectes"})
+		return
+	}
+	if input.Contenu == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"erreur": "contenu requis"})
+		return
+	}
+
+	var sujet SujetForum
+	if err := db.First(&sujet, "id = ?", c.Param("id")).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"erreur": "sujet introuvable"})
+		return
+	}
+
+	// l'auteur vient de l'utilisateur connecté, jamais du JSON
+	userID, _ := c.Get("userID")
+	var utilisateur Utilisateur
+	if err := db.First(&utilisateur, uint(userID.(float64))).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"erreur": "utilisateur introuvable"})
+		return
+	}
+
+	nouvel := MessageForum{
+		Contenu:   input.Contenu,
+		AuteurID:  utilisateur.ID,
+		AuteurNom: utilisateur.Nom,
+		SujetID:   sujet.ID,
+	}
+	if err := db.Create(&nouvel).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"erreur": "création impossible"})
+		return
+	}
+	c.JSON(http.StatusCreated, nouvel)
+}
+
+func modererforum(c *gin.Context) {
+	var message MessageForum
+	if err := db.First(&message, "id = ?", c.Param("id")).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"erreur": "message introuvable"})
+		return
+	}
+
+	if err := db.Delete(&message).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"erreur": "suppression impossible"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "messages supprimée"})
+
+}
+
+func getImpact(c *gin.Context) {
+
+	var poids = map[string]float64{
+		"Mobilier":     15,
+		"Vêtements":    1,
+		"Électronique": 3,
+		"Décoration":   2,
+	}
+
+	var co2 = map[string]float64{
+		"Mobilier":     1.5,
+		"Vêtements":    10,
+		"Électronique": 20,
+		"Décoration":   2,
+	}
+
+	userID, _ := c.Get("userID")
+	var conteneurs []DepotConteneur
+	if err := db.Where("utilisateur_id = ? AND statut = ?", uint(userID.(float64)), "RECUPERE").Find(&conteneurs).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"erreur": "impossible de calculer l'impact"})
+		return
+	}
+	totalKG := 0.0
+	totalCO2 := 0.0
+
+	for _, d := range conteneurs {
+		var annonce Annonce
+		db.First(&annonce, d.AnnonceID)
+		kg := poids[annonce.TypeAnnonce]
+		totalKG += kg
+		totalCO2 += kg * co2[annonce.TypeAnnonce]
+	}
+
+	c.JSON(http.StatusOK, gin.H{"dechets_evites_kg": totalKG, "co2_evite_kg": totalCO2})
+
+}
+
+func tutorielVU(c *gin.Context) {
+	userID, _ := c.Get("userID")
+	if err := db.Model(&Utilisateur{}).Where("id = ?", uint(userID.(float64))).Update("tutoriel_vu", true).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"erreur": "mise à jour impossible"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "tutoriel terminé"})
+}
+
+func getLangues(c *gin.Context) {
+	fichiers, err := filepath.Glob("static/??.json")
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"erreur": "lecture des langues impossible"})
+		return
+	}
+	langues := []string{}
+	for _, f := range fichiers {
+		langues = append(langues, strings.TrimSuffix(filepath.Base(f), ".json"))
+	}
+	c.JSON(http.StatusOK, langues)
+}
+
+type input struct {
+	UtilisateurID string `json:"utilisateur_id"`
+	Role          string `json:"role"`
+	Titre         string `json:"titre"`
+	Message       string `json:"message"`
+}
+
+type NotificationInput struct {
+	UtilisateurID uint   `json:"utilisateur_id"`
+	Role          string `json:"role"`
+	Titre         string `json:"titre"`
+	Message       string `json:"message"`
+}
+
+func envoyerNotification(c *gin.Context) {
+	var in NotificationInput
+	if err := c.ShouldBindJSON(&in); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"erreur": "données incorrectes"})
+		return
+	}
+	if in.Titre == "" || in.Message == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"erreur": "titre et message requis"})
+		return
+	}
+	if in.UtilisateurID == 0 && in.Role == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"erreur": "destinataire requis (utilisateur ou rôle)"})
+		return
+	}
+
+	// cas 1 : un seul utilisateur
+	if in.UtilisateurID != 0 {
+		var utilisateur Utilisateur
+		if err := db.First(&utilisateur, "id = ?", in.UtilisateurID).Error; err != nil {
+			c.JSON(http.StatusNotFound, gin.H{"erreur": "utilisateur introuvable"})
+			return
+		}
+		n := Notification{UtilisateurID: utilisateur.ID, Titre: in.Titre, Message: in.Message}
+		if err := db.Create(&n).Error; err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"erreur": "création impossible"})
+			return
+		}
+		c.JSON(http.StatusCreated, gin.H{"envoyees": 1})
+		return
+	}
+
+	// cas 2 : tous les utilisateurs d'un rôle
+	var destinataires []Utilisateur
+	if err := db.Where("role = ?", in.Role).Find(&destinataires).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"erreur": "recherche impossible"})
+		return
+	}
+	if len(destinataires) == 0 {
+		c.JSON(http.StatusNotFound, gin.H{"erreur": "aucun utilisateur pour ce rôle"})
+		return
+	}
+
+	envoyees := 0
+	for _, u := range destinataires {
+		n := Notification{UtilisateurID: u.ID, Titre: in.Titre, Message: in.Message}
+		if err := db.Create(&n).Error; err == nil {
+			envoyees++
+		}
+	}
+	c.JSON(http.StatusCreated, gin.H{"envoyees": envoyees})
+}
+
+func getMesNotifications(c *gin.Context) {
+	userID, _ := c.Get("userID")
+
+	liste := []Notification{}
+	if err := db.Where("utilisateur_id = ?", uint(userID.(float64))).Order("created_at DESC").Find(&liste).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"erreur": "Impossible de récupérer vos notifications"})
+		return
+	}
+	c.JSON(http.StatusOK, liste)
+}
+
+func marquerNotificationLue(c *gin.Context) {
+	id := c.Param("id")
+
+	userID, _ := c.Get("userID")
+
+	var notification Notification
+	if err := db.First(&notification, "id = ?", id).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"erreur": "notification introuvable"})
+		return
+	}
+
+	// une notification ne peut être marquée lue que par son destinataire
+	if notification.UtilisateurID != uint(userID.(float64)) {
+		c.JSON(http.StatusForbidden, gin.H{"erreur": "cette notification ne vous appartient pas"})
+		return
+	}
+
+	if err := db.Model(&notification).Update("lue", true).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"erreur": "mise à jour impossible"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "notification lue"})
+}
+
+type ProjetInput struct {
+	Titre       string  `json:"titre"`
+	Description string  `json:"description"`
+	Avancement  float64 `json:"avancement"`
+	MisEnAvant  bool    `json:"mis_en_avant"`
+}
+
+func getMesProjets(c *gin.Context) {
+	userID, _ := c.Get("userID")
+
+	liste := []Projet{}
+	if err := db.Where("utilisateur_id = ?", uint(userID.(float64))).Order("created_at DESC").Find(&liste).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"erreur": "Impossible de récupérer vos projets"})
+		return
+	}
+	c.JSON(http.StatusOK, liste)
+}
+
+func creerProjet(c *gin.Context) {
+	var in ProjetInput
+	if err := c.ShouldBindJSON(&in); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"erreur": "données incorrectes"})
+		return
+	}
+
+	if in.Titre == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"erreur": "titre requis"})
+		return
+	}
+	if in.Avancement < 0 || in.Avancement > 100 {
+		c.JSON(http.StatusBadRequest, gin.H{"erreur": "avancement entre 0 et 100"})
+		return
+	}
+
+	userID, _ := c.Get("userID")
+
+	projet := Projet{
+		Titre:         in.Titre,
+		Description:   in.Description,
+		Avancement:    in.Avancement,
+		MisEnAvant:    in.MisEnAvant,
+		UtilisateurID: uint(userID.(float64)),
+	}
+
+	if err := db.Create(&projet).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"erreur": "création impossible"})
+		return
+	}
+	c.JSON(http.StatusCreated, projet)
+}
+
+func modifierProjet(c *gin.Context) {
+	id := c.Param("id")
+	userID, _ := c.Get("userID")
+
+	var projet Projet
+	if err := db.First(&projet, id).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"erreur": "Conteneur introuvable"})
+		return
+	}
+
+	if projet.UtilisateurID != uint(userID.(float64)) {
+		c.JSON(http.StatusForbidden, gin.H{"erreur": "cette notification ne vous appartient pas"})
+		return
+	}
+
+	var in ProjetInput
+	if err := c.ShouldBindJSON(&in); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"erreur": "Données invalides"})
+		return
+	}
+
+	if in.Titre == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"erreur": "titre requis"})
+		return
+	}
+
+	if in.Avancement < 0 || in.Avancement > 100 {
+		c.JSON(http.StatusBadRequest, gin.H{"erreur": "avancement entre 0 et 100"})
+		return
+	}
+
+	projet.Titre = in.Titre
+	projet.Description = in.Description
+	projet.Avancement = in.Avancement
+	projet.MisEnAvant = in.MisEnAvant
+
+	if err := db.Save(&projet).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"erreur": "Erreur lors du traitement"})
+		return
+	}
+
+	c.JSON(http.StatusOK, projet)
+}
+
+func supprimerProjet(c *gin.Context) {
+	userID, _ := c.Get("userID")
+	role, _ := c.Get("role")
+	id := c.Param("id")
+
+	var projet Projet
+	if err := db.First(&projet, "id = ?", id).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"erreur": "projet introuvable"})
+		return
+	}
+
+	if role != "admin" && projet.UtilisateurID != uint(userID.(float64)) {
+		c.JSON(http.StatusForbidden, gin.H{"erreur": "vous ne pouvez supprimer que vos propres projets"})
+		return
+	}
+
+	if err := db.Delete(&projet).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"erreur": "suppression impossible"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "projet supprimé"})
+}
+
+type AbonnementInput struct {
+	Formule string `json:"formule"`
+}
+
+func getMonAbonnement(c *gin.Context) {
+	userID, _ := c.Get("userID")
+	var a Abonnement
+
+	if err := db.Where("utilisateur_id = ? AND statut = ?", uint(userID.(float64)), "ACTIF").Order("created_at DESC").First(&a).Error; err != nil {
+		c.JSON(http.StatusOK, gin.H{})
+		return
+	} else {
+		c.JSON(http.StatusOK, a)
+	}
+}
+
+func choisirAbonnement(c *gin.Context) {
+
+	var in AbonnementInput
+	if err := c.ShouldBindJSON(&in); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"erreur": "données incorrectes"})
+		return
+	}
+
+	if in.Formule != "GRATUIT" && in.Formule != "PRO" && in.Formule != "PREMIUM" {
+		c.JSON(http.StatusBadRequest, gin.H{"erreur": "formule invalide"})
+		return
+	}
+
+	userID, _ := c.Get("userID")
+	id := uint(userID.(float64))
+
+	maintenant := time.Now()
+	a := Abonnement{
+		UtilisateurID: id,
+		Formule:       in.Formule,
+		DateDebut:     maintenant.Format("02/01/2006"),
+		DateFin:       maintenant.AddDate(0, 1, 0).Format("02/01/2006"),
+		Statut:        "ACTIF",
+	}
+
+	err := db.Transaction(func(tx *gorm.DB) error {
+		// l'ancien abonnement actif est résilié avant de créer le nouveau
+		if err := tx.Model(&Abonnement{}).Where("utilisateur_id = ? AND statut = ?", id, "ACTIF").Update("statut", "RESILIE").Error; err != nil {
+			return err
+		}
+		return tx.Create(&a).Error
+	})
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"erreur": "enregistrement impossible"})
+		return
+	}
+	c.JSON(http.StatusCreated, a)
+}
+
+func resilierAbonnement(c *gin.Context) {
+	userID, _ := c.Get("userID")
+
+	resultat := db.Model(&Abonnement{}).Where("utilisateur_id = ? AND statut = ?", uint(userID.(float64)), "ACTIF").Update("statut", "RESILIE")
+	if resultat.Error != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"erreur": "résiliation impossible"})
+		return
+	}
+	if resultat.RowsAffected == 0 {
+		c.JSON(http.StatusNotFound, gin.H{"erreur": "aucun abonnement actif"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "abonnement résilié"})
 }

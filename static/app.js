@@ -94,6 +94,7 @@ document.getElementById("form-user").addEventListener("submit", async function (
 });
 
 async function supprimerUtilisateur(id) {
+    if (!confirm("Supprimer cet utilisateur ?")) return;
     await fetch(`/utilisateurs/${id}`, {
         method: "DELETE",
         headers: { "Authorization": "Bearer " + token }
@@ -219,6 +220,7 @@ function preparerModificationPresta(id, nom, description, typeOffre, tarif, capa
 }
 
 async function supprimerPresta(id) {
+    if (!confirm("Supprimer cette prestation ?")) return;
     await fetch(`/prestations/${id}`, {
         method: "DELETE",
         headers: { "Authorization": "Bearer " + token }
@@ -306,6 +308,7 @@ function preparerModificationEvents(id, titre, description, date_heure_debut, du
 }
 
 async function supprimerEvents(id) {
+    if (!confirm("Supprimer cet évènement ?")) return;
     await fetch(`/evenements/${id}`, {
         method: "DELETE",
         headers: { "Authorization": "Bearer " + token }
@@ -452,7 +455,36 @@ async function chargerRecuperationsAdmin() {
                 <td>${d.ID}</td>
                 <td>${d.conteneur_id}</td>
                 <td>${d.professionnel_id}</td>
-                <td>${d.particulier_ID}</td>
+                <td>${d.particulier_id}</td>
+                <td>${d.statut}</td>
+            </tr>`;
+    });
+}
+
+async function chargerDemandesAnnoncesAdmin() {
+    const reponse = await fetch("/admin/demandes-annonces", {
+        headers: { "Authorization": "Bearer " + token }
+    });
+    const tbody = document.getElementById("tableau-demandes-annonces");
+    tbody.innerHTML = "";
+
+    if (!reponse.ok) {
+        tbody.innerHTML = `<tr><td colspan="4" class="text-muted">Bientôt disponible.</td></tr>`;
+        return;
+    }
+
+    const demandes = await reponse.json();
+    if (!demandes || demandes.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="4" class="text-muted">Aucune demande pour l'instant.</td></tr>`;
+        return;
+    }
+
+    demandes.forEach(d => {
+        tbody.innerHTML += `
+            <tr>
+                <td>${d.ID}</td>
+                <td>${d.annonce_id}</td>
+                <td>${d.professionnel_id}</td>
                 <td>${d.statut}</td>
             </tr>`;
     });
@@ -461,7 +493,7 @@ async function chargerRecuperationsAdmin() {
 
 // annonces
 
-async function chargerDepots() {
+async function chargerAnnoncesAdmin() {
     const reponse = await fetch("/annonces", {
         headers: { "Authorization": "Bearer " + token }
     });
@@ -506,7 +538,7 @@ async function validerAnnonce(id) {
         },
         body: JSON.stringify({ statut: "VALIDE" })
     });
-    chargerDepots();
+    chargerAnnoncesAdmin();
 }
 
 async function refuserAnnonce(id) {
@@ -518,7 +550,7 @@ async function refuserAnnonce(id) {
         },
         body: JSON.stringify({ statut: "REFUSE" })
     });
-    chargerDepots();
+    chargerAnnoncesAdmin();
 }
 
 async function supprimerDepots(id) {
@@ -526,7 +558,7 @@ async function supprimerDepots(id) {
         method: "DELETE",
         headers: { "Authorization": "Bearer " + token }
     });
-    chargerDepots();
+    chargerAnnoncesAdmin();
 }
 
 
@@ -599,6 +631,53 @@ document.getElementById("form-conseil").addEventListener("submit", async functio
     chargerConseils();
 });
 
+
+document.getElementById("form-notification").addEventListener("submit", async function (e) {
+    e.preventDefault();
+
+    const type = document.getElementById("notif-type").value
+    const notif = {
+        utilisateur_id: type === "utilisateur" ? Number(document.getElementById("notif-utilisateur").value) : 0,
+        role: type === "role" ? document.getElementById("notif-role").value : "",
+        titre: document.getElementById("notif-titre").value,
+        message: document.getElementById("notif-message").value
+
+    };
+
+
+    reponse = await fetch("/admin/notifications", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "Authorization": "Bearer " + token
+        },
+        body: JSON.stringify(notif)
+
+    });
+    const data = await reponse.json()
+    if (reponse.ok) {
+        alert(data.envoyees + "notifications (s) envoyées (s)")
+        document.getElementById("form-notification").reset()
+    } else {
+        alert(data.erreur)
+    }
+});
+
+async function chargerUtilisateursNotification() {
+    const reponse = await fetch("/utilisateurs", {
+        headers: { "Authorization": "Bearer " + token }
+    });
+    const utilisateurs = await reponse.json();
+    const select = document.getElementById("notif-utilisateur");
+    select.innerHTML = "";
+    utilisateurs.forEach(u => {
+        select.innerHTML += `<option value="${u.ID}">${u.nom} (${u.email})</option>`;
+    });
+}
+
+
+
+
 async function supprimerConseil(id) {
     await fetch(`/conseils/${id}`, {
         method: "DELETE",
@@ -632,9 +711,14 @@ function afficherSection(nom) {
     document.getElementById("section-" + nom).style.display = "block";
 
     //certaines sections chargent leurs données seulement quand on clique dessus
-    if (nom === "annonces") chargerDepots();
+    if (nom === "annonces") chargerAnnoncesAdmin();
     if (nom === "depot") chargerDemandesDepot();
     if (nom === "recuperations") chargerRecuperationsAdmin();
+    if (nom === "formations") chargerFormationsAdmins()
+    if (nom === "abonnements") chargerAbonnementsAdmin()
+    if (nom === "factures") chargerFacturesAdmin()
+    if (nom === "demandes-annonces") chargerDemandesAnnoncesAdmin();
+    if(nom === "notifications")chargerUtilisateursNotification()
 }
 
 document.querySelectorAll("[data-section]").forEach(bouton => {
@@ -652,3 +736,133 @@ document.getElementById("btn-logout").addEventListener("click", () => {
     localStorage.removeItem("role");
     window.location.href = "/";
 });
+
+//formations
+
+
+async function chargerFormationsAdmins() {
+    const reponse = await fetch("/admin/formations", {
+        headers: { "Authorization": "Bearer " + token }
+    });
+
+    const tbody = document.getElementById("tableau-formations");
+    tbody.innerHTML = "";
+    if (!reponse.ok) {
+        tbody.innerHTML = `<tr><td colspan="7" class="text-muted">Back pas encore finalisé</td></tr>`;
+        return
+    }
+
+    const formations = await reponse.json();
+    if (!formations || formations.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="text-muted">Aucune formation proposée.</td></tr>`;
+        return
+    }
+    formations.forEach(f => {
+        let boutons = "Déjà traité";
+        if (f.statut === "EN_ATTENTE") {
+            boutons = `
+            <button onclick="changerStatutFormation(${f.ID}, 'VALIDEE')" class="btn btn-success btn-sm">Valider</button>
+            <button onclick="changerStatutFormation(${f.ID}, 'REFUSEE')" class="btn btn-warning btn-sm">Refuser</button>
+        `;
+        }
+        tbody.innerHTML += `
+        <tr>
+            <td>${f.ID}</td>
+            <td>${f.nom}</td>
+            <td>${f.description}</td>
+            <td>${f.tarif}</td>
+            <td>-</td>
+            <td>${f.statut}</td>
+            <td>${boutons}</td>
+        </tr>
+    `;
+    });
+
+
+}
+
+
+
+async function changerStatutFormation(id, statut) {
+    if (!confirm("Voulez-vous vmodifier cette formation ?")) {
+        return;
+    }
+    const reponse = await fetch(`/formations/${id}/validation`, {
+        method: "PUT",
+        headers: {
+            "Content-Type": "application/json",
+            "Authorization": "Bearer " + token
+        },
+        body: JSON.stringify({ statut: statut })
+    });
+    await afficherResultat(reponse)
+    chargerFormationsAdmins()
+}
+
+
+//abonnement & facture
+
+
+async function chargerAbonnementsAdmin() {
+    const reponse = await fetch("/admin/abonnements", {
+        headers: { "Authorization": "Bearer " + token }
+    });
+    const tbody = document.getElementById("tableau-abonnements");
+    tbody.innerHTML = "";
+
+    if (!reponse.ok) {
+        tbody.innerHTML = `<tr><td colspan="5" class="text-muted">Back pas encore finalisé</td></tr>`;
+        return
+    }
+
+    const abonnements = await reponse.json();
+    if (!abonnements || abonnements.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="text-muted">Aucun abonnement pour l'instant.</td></tr>`;
+        return;
+    }
+    abonnements.forEach(a => {
+        tbody.innerHTML += `
+            <tr>
+                <td>${a.ID}</td>
+                <td>${a.utilisateur_id}</td>
+                <td>${a.formule}</td>
+                <td>${a.date_debut} </td>
+                <td>${a.date_fin}  </td>
+            </tr>
+        `;
+    });
+
+}
+
+
+async function chargerFacturesAdmin() {
+    const reponse = await fetch("/admin/factures", {
+        headers: { "Authorization": "Bearer " + token }
+    });
+    const tbody = document.getElementById("tableau-factures-admin");
+    tbody.innerHTML = "";
+
+    if (!reponse.ok) {
+        tbody.innerHTML = `<tr><td colspan="5" class="text-muted">Back pas encore finalisé</td></tr>`;
+        return
+    }
+
+    const factures = await reponse.json();
+    if (!factures || factures.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="text-muted">Back pas encore finalisé</td></tr>`;
+        return;
+    }
+    factures.forEach(f => {
+        const date = new Date(f.CreatedAt).toLocaleDateString("fr-FR")
+        tbody.innerHTML += `
+            <tr>
+                <td>${f.ID}</td>
+                <td>${f.utilisateur_id}</td>
+                <td>${date}</td>
+                <td>${f.description}  </td>
+                <td>${f.montant} € </td>
+            </tr>
+        `;
+    });
+
+}

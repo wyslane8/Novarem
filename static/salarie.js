@@ -23,6 +23,23 @@ async function afficherResultat(reponse) {
 let tousLesEvenements = [];
 let idEventsEnModification = null;
 
+async function chargerFormationsSelect() {
+    const reponse = await fetch("/formations");
+    const formations = await reponse.json();
+    const repEvents = await fetch("/evenements");
+    const evenements = await repEvents.json();
+    const dejaUtilisees = (evenements || []).map(e => e.formation_id);
+
+    const select = document.getElementById("events_formation");
+    select.innerHTML = `<option value="">Choisir une formation validée</option>`;
+    (formations || []).forEach(f => {
+        if (dejaUtilisees.includes(f.ID)) return;
+        select.innerHTML += `<option value="${f.ID}">${f.nom} (${f.tarif} €)</option>`;
+    });
+}
+
+chargerFormationsSelect()
+
 async function chargerEvenements() {
     const reponse = await fetch("/evenements");
     tousLesEvenements = await reponse.json();
@@ -37,7 +54,6 @@ async function chargerEvenements() {
                 <td>${u.description}</td>
                 <td>${u.date_heure_debut}</td>
                 <td>${u.duree_minutes}</td>
-                <td>${u.capacite_max}</td>
                 <td>
                     <button onclick="preparerModificationEvents(${u.ID})" class="btn btn-warning btn-sm">Modifier</button>
                     <button onclick="supprimerEvents(${u.ID})" class="btn btn-danger btn-sm">Supprimer</button>
@@ -51,11 +67,10 @@ chargerEvenements();
 function preparerModificationEvents(id) {
     const evenement = tousLesEvenements.find(e => e.ID === id);
     idEventsEnModification = id;
-    document.getElementById("events_titre").value = evenement.titre;
-    document.getElementById("events_description").value = evenement.description;
     document.getElementById("events_date").value = evenement.date_heure_debut.slice(0, 16);
     document.getElementById("events_duree").value = evenement.duree_minutes;
     document.getElementById("events_capacite_max").value = evenement.capacite_max;
+    document.getElementById("events_formation").value = evenement.formation_id;
 }
 
 async function supprimerEvents(id) {
@@ -64,17 +79,17 @@ async function supprimerEvents(id) {
         headers: { "Authorization": "Bearer " + token }
     });
     chargerEvenements();
+    chargerFormationsSelect()
 }
 
 document.getElementById("form-evenement").addEventListener("submit", async function (e) {
     e.preventDefault();
 
     const nouvelEvents = {
-        titre: document.getElementById("events_titre").value,
-        description: document.getElementById("events_description").value,
         date_heure_debut: document.getElementById("events_date").value,
         duree_minutes: parseInt(document.getElementById("events_duree").value),
-        capacite_max: parseInt(document.getElementById("events_capacite_max").value)
+        capacite_max: parseInt(document.getElementById("events_capacite_max").value),
+        formation_id: parseInt(document.getElementById("events_formation").value)
     };
 
     let reponse;
@@ -365,6 +380,9 @@ document.getElementById("btn-retour-moderation").addEventListener("click", () =>
 function afficherSection(nom) {
     document.querySelectorAll("section").forEach(s => s.style.display = "none");
     document.getElementById("section-" + nom).style.display = "block";
+
+    if (nom === "formations") chargerMesFormations();
+    if (nom === "planning") chargerPlanning()
 }
 
 document.querySelectorAll("[data-section]").forEach(bouton => {
@@ -381,3 +399,105 @@ document.getElementById("btn-logout").addEventListener("click", () => {
     localStorage.removeItem("role");
     window.location.href = "/";
 });
+
+
+//formations
+
+async function chargerMesFormations() {
+    const reponse = await fetch("/mes-formations", {
+        headers: { "Authorization": "Bearer " + token }
+    });
+    const div = document.getElementById("liste-formations");
+    div.innerHTML = "";
+
+    if (!reponse.ok) {
+        div.innerHTML = `<p class ="text-muted">Back pas encore finalisé</p>`;
+        return
+    }
+    const formations = await reponse.json();
+    if (!formations || formations.length === 0) {
+        div.innerHTML = `<p class="text-muted">Aucune formation pour l'instant.</p>`;
+        return;
+    }
+
+    formations.forEach(f => {
+        let badge = `<span class="badge bg-secondary">En attente</span>`;
+        if (f.statut === "VALIDEE") {
+            badge = `<span class="badge bg-success">Validée</span>`;
+        } else if (f.statut === "REFUSEE") {
+            badge = `<span class="badge bg-danger">Refusée</span>`;
+        }
+        div.innerHTML += `
+            <div class="card mb-3">
+                <div class="card-body">
+                    <h5 class="card-title">${f.nom} ${badge}</h5>
+                    <p class="card-text">${f.description}</p>
+                    <p class="card-text"> Tarif : ${f.tarif}</p>
+                </div>
+            </div>`;
+
+    });
+}
+
+document.getElementById("form-formation").addEventListener("submit", async function (e) {
+    e.preventDefault();
+
+    const nouvelleFormation = {
+        nom: document.getElementById("formation-nom").value,
+        description: document.getElementById("formation-description").value,
+        tarif: parseFloat(document.getElementById("formation-tarif").value)
+    };
+
+    const reponse = await fetch("/formations", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "Authorization": "Bearer " + token
+        },
+        body: JSON.stringify(nouvelleFormation)
+    });
+
+    await afficherResultat(reponse);
+    document.getElementById("form-formation").reset();
+    chargerMesFormations();
+});
+
+// planning
+
+async function chargerPlanning() {
+    // events
+    const reponseEvents = await fetch("/evenements");
+    const evenements = await reponseEvents.json();
+    const divEvents = document.getElementById("planning-evenements");
+    divEvents.innerHTML = "";
+
+    if (!evenements || evenements.length === 0) {
+        divEvents.innerHTML = `<p class="text-muted">Aucun évènement prévu.</p>`;
+    } else {
+        evenements.forEach(e => {
+            divEvents.innerHTML += `<p><strong>${e.date_heure_debut}</strong> : ${e.titre} (${e.duree_minutes} min)</p>`;
+        });
+    }
+
+    // formations validées !!!!
+    const reponseFormations = await fetch("/mes-formations", {
+        headers: { "Authorization": "Bearer " + token }
+    });
+    const divFormations = document.getElementById("planning-formations");
+    divFormations.innerHTML = "";
+
+    if (!reponseFormations.ok) {
+        divFormations.innerHTML = `<p class="text-muted">Back pas encore finalisé</p>`;
+    } else {
+        const formations = await reponseFormations.json();
+        if (!formations || formations.length === 0) {
+            divFormations.innerHTML = `<p class="text-muted">Aucune formation pour l'instant.</p>`;
+        } else {
+            formations.forEach(f => {
+                if (f.statut === "VALIDEE") {
+                    divFormations.innerHTML += `<p>${f.nom}</p>`;
+                }
+            });
+        }
+    }
+}
