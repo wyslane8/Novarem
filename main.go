@@ -198,6 +198,8 @@ func main() {
 	r.GET("/admin/abonnements", authAdmin(), getMonAbonnementsAdmin)
 	r.GET("/admin/factures", authAdmin(), getFacturesAdmin)
 
+	r.GET("/projets/en-avant", authConnecte(), getProjetsEnAvant)
+
 	r.Run(":8080")
 }
 
@@ -2322,4 +2324,40 @@ func getFacturesAdmin(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, factures)
+}
+
+// version réduite d'un projet, visible par toute la communauté (pas d'email, pas d'id auteur)
+type ProjetPublic struct {
+	ID          uint    `json:"id"`
+	Titre       string  `json:"titre"`
+	Description string  `json:"description"`
+	Avancement  float64 `json:"avancement"`
+	Auteur      string  `json:"auteur"`
+}
+
+// projets mis en avant par leurs auteurs, visibles par tout utilisateur connecté
+func getProjetsEnAvant(c *gin.Context) {
+	var projets []Projet
+	if err := db.Where("mis_en_avant = ?", true).Order("created_at DESC").Find(&projets).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"erreur": "Impossible de récupérer les projets"})
+		return
+	}
+
+	liste := []ProjetPublic{}
+	for _, p := range projets {
+		var auteur Utilisateur
+		nom := "Anonyme"
+		if err := db.First(&auteur, "id = ?", p.UtilisateurID).Error; err == nil {
+			nom = auteur.Nom
+		}
+		liste = append(liste, ProjetPublic{
+			ID:          p.ID,
+			Titre:       p.Titre,
+			Description: p.Description,
+			Avancement:  p.Avancement,
+			Auteur:      nom,
+		})
+	}
+
+	c.JSON(http.StatusOK, liste)
 }
