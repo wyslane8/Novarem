@@ -32,6 +32,7 @@ function afficherSection(nom) {
     if (nom === "abonnement") chargerAbonnement();
     if (nom === "factures") chargerFactures();
     if (nom === "mes-demandes-annonces") chargerMesDemandesAnnonces();
+    if(nom === "notifications") chargerNotifications()
 }
 
 
@@ -649,4 +650,41 @@ async function telechargerFacture(id) {
     lien.href = URL.createObjectURL(fichier);
     lien.download = "facture-" + id + ".pdf";
     lien.click();
+}async function chargerNotifications() {
+    const reponse = await fetch("/notifications", {
+        headers: { "Authorization": "Bearer " + token }
+    });
+    const notifications = await reponse.json();
+    const div = document.getElementById("liste-notifications");
+    div.innerHTML = "";
+
+    if (!notifications || notifications.length === 0) {
+        div.innerHTML = `<p class ="text-muted">Aucune notif pour l'instant.</p>`;
+        return;
+    }
+    notifications.forEach(n => {
+        let bouton = "";
+        if (!n.lue) {
+            bouton = `<button onclick="marquerLue(${n.ID})" class="btn btn-outline-dark btn-sm">Marquer comme lue</button>`;
+        }
+
+        div.innerHTML += `
+        <div class="card mb-3">
+            <div class="card-body">
+                <h5 class="card-title ${n.lue ? "" : "fw-bold"}">${n.titre}</h5>
+                <p class="card-text">${n.message}</p>
+                ${bouton}
+            </div>
+        </div>`;
+    });
+
+
+}
+
+async function marquerLue(id) {
+    await fetch(`/notifications/${id}/lu`, {
+        method: "PUT",
+        headers: { "Authorization": "Bearer " + token }
+    });
+    chargerNotifications();
 }
