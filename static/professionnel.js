@@ -33,6 +33,7 @@ function afficherSection(nom) {
     if (nom === "factures") chargerFactures();
     if (nom === "mes-demandes-annonces") chargerMesDemandesAnnonces();
     if(nom === "notifications") chargerNotifications()
+    if(nom === "communaute")chargerCommunaute()
 }
 
 
@@ -687,4 +688,41 @@ async function marquerLue(id) {
         headers: { "Authorization": "Bearer " + token }
     });
     chargerNotifications();
+}
+
+// neutralise les caractères HTML d'un texte écrit par un autre utilisateur
+function echapper(texte) {
+    const d = document.createElement("div");
+    d.textContent = texte;
+    return d.innerHTML;
+}
+
+async function chargerCommunaute() {
+    const reponse = await fetch("/projets/en-avant", {
+        headers: { "Authorization": "Bearer " + token }
+    });
+    const div = document.getElementById("liste-communaute");
+    div.innerHTML = "";
+    if (!reponse.ok) {
+        div.innerHTML = `<p class="text-muted">Impossible de charger les projets.</p>`;
+        return;
+    }
+    const liste = await reponse.json();
+    if (!liste || liste.length === 0) {
+        div.innerHTML = `<p class="text-muted">Aucun projet mis en avant pour le moment.</p>`;
+        return;
+    }
+    liste.forEach(p => {
+        div.innerHTML += `
+    <div class="card mb-3">
+        <div class="card-body">
+            <h5 class="card-title">${echapper(p.titre)}</h5>
+            <h6 class="card-subtitle mb-2 text-muted">par ${echapper(p.auteur)}</h6>
+            <p class="card-text">${echapper(p.description)}</p>
+            <div class="progress">
+                <div class="progress-bar" style="width: ${p.avancement}%">${p.avancement} %</div>
+            </div>
+        </div>
+    </div>`;
+    });
 }
