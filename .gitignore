@@ -4,3 +4,10 @@ venv/
 /novarem-api
 venv/
 vendor/
+variables.env
+*.db
+/novarem-api
+/curl
+/data/
+/factures/
+.DS_Store
