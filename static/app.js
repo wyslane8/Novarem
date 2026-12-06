@@ -849,7 +849,7 @@ async function chargerFacturesAdmin() {
 
     const factures = await reponse.json();
     if (!factures || factures.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="5" class="text-muted">Back pas encore finalisé</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="5" class="text-muted">Aucune facture pour le moment.</td></tr>`;
         return;
     }
     factures.forEach(f => {
@@ -857,7 +857,7 @@ async function chargerFacturesAdmin() {
         tbody.innerHTML += `
             <tr>
                 <td>${f.ID}</td>
-                <td>${f.utilisateur_id}</td>
+                <td>${f.acheteur_id}</td>
                 <td>${date}</td>
                 <td>${f.description}  </td>
                 <td>${f.montant} € </td>

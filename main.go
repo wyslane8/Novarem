@@ -195,6 +195,9 @@ func main() {
 	r.POST("/abonnement", authConnecte(), authProfessionnel(), choisirAbonnement)
 	r.DELETE("/abonnement", authConnecte(), authProfessionnel(), resilierAbonnement)
 
+	r.GET("/admin/abonnements", authAdmin(), getMonAbonnementsAdmin)
+	r.GET("/admin/factures", authAdmin(), getFacturesAdmin)
+
 	r.Run(":8080")
 }
 
@@ -2301,4 +2304,22 @@ func resilierAbonnement(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"message": "abonnement résilié"})
+}
+
+func getMonAbonnementsAdmin(c *gin.Context) {
+	var abonnements []Abonnement
+	if err := db.Order("id desc").Find(&abonnements).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"erreur": "impossible de lire les abonnements"})
+		return
+	}
+	c.JSON(http.StatusOK, abonnements)
+}
+
+func getFacturesAdmin(c *gin.Context) {
+	var factures []Facture
+	if err := db.Order("id desc").Find(&factures).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"erreur": "impossible de lire les factures"})
+		return
+	}
+	c.JSON(http.StatusOK, factures)
 }
