@@ -740,7 +740,7 @@ async function chargerCommunaute() {
         div.innerHTML += `
     <div class="card mb-3">
         <div class="card-body">
-            <h5 class="card-title">${echapper(p.titre)}</h5>
+            <h5 class="card-title">${echapper(p.titre)} ${badge}</h5>
             <h6 class="card-subtitle mb-2 text-muted">par ${echapper(p.auteur)}</h6>
             <p class="card-text">${echapper(p.description)}</p>
             <div class="progress">
