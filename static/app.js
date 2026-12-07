@@ -716,9 +716,13 @@ function afficherSection(nom) {
     if (nom === "recuperations") chargerRecuperationsAdmin();
     if (nom === "formations") chargerFormationsAdmins()
     if (nom === "abonnements") chargerAbonnementsAdmin()
-    if (nom === "factures") chargerFacturesAdmin()
+    if (nom === "factures") {
+        chargerFacturesAdmin(),
+        chargerFinances()
+    }
     if (nom === "demandes-annonces") chargerDemandesAnnoncesAdmin();
     if(nom === "notifications")chargerUtilisateursNotification()
+
 }
 
 document.querySelectorAll("[data-section]").forEach(bouton => {
@@ -864,5 +868,47 @@ async function chargerFacturesAdmin() {
             </tr>
         `;
     });
+
+}
+
+
+
+async function chargerFinances() {
+    const reponse = await fetch("/admin/finances", {
+        headers: { "Authorization": "Bearer " + token }
+    });
+    const r = await reponse.json()
+
+    if (!reponse.ok) {
+        tbody.innerHTML = `<p class="text-muted">Impossible de charger les finances.</p>`
+        return
+    }
+    document.getElementById("resume-finances").innerHTML= `
+    <div class="col-md-4">
+        <div class="card text-center">
+            <div class="card-body">
+                <h6 class="text-muted">Total encaissé</h6>
+                <h4>${r.total_montant.toFixed(2)} €</h4>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card text-center">
+            <div class="card-body">
+                <h6 class="text-muted">Total des commissions</h6>
+                <h4>${r.total_commission.toFixed(2)} €</h4>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card text-center">
+            <div class="card-body">
+                <h6 class="text-muted">Nombre de transactions</h6>
+                <h4>${r.nombre_transactions}</h4>
+            </div>
+        </div>
+    </div>
+`
+
 
 }

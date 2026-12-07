@@ -200,6 +200,8 @@ func main() {
 
 	r.GET("/projets/en-avant", authConnecte(), getProjetsEnAvant)
 
+	r.GET("/admin/finances", authAdmin(), getFinances)
+
 	r.Run(":8080")
 }
 
@@ -2361,3 +2363,22 @@ func getProjetsEnAvant(c *gin.Context) {
 
 	c.JSON(http.StatusOK, liste)
 }
+
+
+type ResumeFinances struct {
+	NombreTransactions int   `json:"nombre_transactions"`
+	TotalMontant       float64 `json:"total_montant"`
+	TotalCommission     float64 `json:"total_commission"`
+	TotalNet       float64 `json:"total_net"`
+}
+
+
+func getFinances (c *gin.Context) {
+	var resumeFinances ResumeFinances
+	if err := db.Model(&Transaction{}).Where("statut = ? ", "REUSSI").Select("COUNT(*) AS nombre_transactions, COALESCE(SUM(montant),0) AS total_montant, COALESCE(SUM(commission),0) AS total_commission, COALESCE(sum(montant_net),0) AS total_net").Scan(&resumeFinances).Error ; err == nil{
+		c.JSON(http.StatusInternalServerError, gin.H{"erreur": "Impossible de calculer les finances"})
+		return
+	}
+	c.JSON(http.StatusOK, resumeFinances)
+}
+
