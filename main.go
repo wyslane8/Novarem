@@ -255,7 +255,7 @@ type ModifierUser struct {
 	Email      string `json:"email"`
 	MotDePasse string `json:"mot_de_passe"`
 	Role       string `json:"role"`
-	Actif      bool   `json:"actif"`
+	Actif      *bool   `json:"actif"`
 }
 
 func modifierUtilisateur(c *gin.Context) {
@@ -291,8 +291,10 @@ func modifierUtilisateur(c *gin.Context) {
 	utilisateur.Nom = input.Nom
 	utilisateur.Email = input.Email
 	utilisateur.Role = input.Role
-	utilisateur.Actif = input.Actif
 	utilisateur.MotDePasse = input.MotDePasse
+	if input.Actif != nil {
+		utilisateur.Actif = *input.Actif
+	}
 
 	if err := db.Save(&utilisateur).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"erreur": "erreur de modification"})
