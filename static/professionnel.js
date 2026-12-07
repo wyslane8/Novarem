@@ -210,6 +210,23 @@ async function payerAnnonce(id){
     }
 }
 
+async function sponsoriserProjet(id){
+    if (!confirm("Voulez-vous sponsoriser ce projet ?")) {
+        return;
+    }
+    const reponse = await fetch(`/paiement/PUBLICITE/${id}`, {
+        method: "POST",
+        headers: { "Authorization": "Bearer " + token }
+    });
+    if (reponse.ok) {
+        const data = await reponse.json();
+        window.location.href = data.url;
+    } else {
+        await afficherResultat(reponse);
+    }
+}
+
+
 //annonce
 async function chargerAnnonces() {
     const reponse = await fetch("/mesannonces", {
@@ -448,7 +465,7 @@ async function chargerProjets() {
     const div = document.getElementById("liste-projets");
     div.innerHTML = "";
     if (!reponse.ok) {
-        div.innerHTML = `<p class ="text-muted">Back pas encore finalisé</p>`;
+        div.innerHTML = `<p class ="text-muted">Impossible de charger vos projets</p>`;
         return
     }
     const projet = await reponse.json();
@@ -458,10 +475,15 @@ async function chargerProjets() {
         return;
     }
 
+    const aujourdhui = new Date().toISOString().slice(0,10)
+
     projet.forEach(p => {
         let badge = ""
         if (p.mis_en_avant) {
             badge = `<span class="badge bg-warning text-dark">Mis en avant</span>`;
+        }
+        if(p.sponsorise && p.sponsorise_jusquau >= aujourdhui){
+            badge += `<span class="badge bg-success ">Sponsorise jusqu'au ${p.sponsorise_jusquau} </span>`;
         }
         div.innerHTML += `
     <div class="card mb-3">
@@ -473,6 +495,7 @@ async function chargerProjets() {
             </div>
         </div>
         <button onclick="preparerModificationProjet(${p.ID})" class="btn btn-warning btn-sm">Modifier</button>
+        <button onclick="sponsoriserProjet(${p.ID})" class="btn btn-success btn-sm">Sponsoriser</button>
     </div>`;
 
     });
@@ -713,6 +736,7 @@ async function chargerCommunaute() {
         return;
     }
     liste.forEach(p => {
+        const badge = p.sponsorise ? `<span class="badge bg-success">Sponsorisé</span>` : "";
         div.innerHTML += `
     <div class="card mb-3">
         <div class="card-body">

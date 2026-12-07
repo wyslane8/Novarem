@@ -165,11 +165,13 @@ type Notification struct {
 
 type Projet struct {
 	gorm.Model
-	Titre         string  `json:"titre"`
-	Description   string  `json:"description"`
-	Avancement    float64 `json:"avancement"`
-	MisEnAvant    bool    `json:"mis_en_avant"`
-	UtilisateurID uint    `json:"utilisateur_id"`
+	Titre             string  `json:"titre"`
+	Description       string  `json:"description"`
+	Avancement        float64 `json:"avancement"`
+	MisEnAvant        bool    `json:"mis_en_avant"`
+	UtilisateurID     uint    `json:"utilisateur_id"`
+	Sponsorise        bool    `json:"sponsorise"`
+	SponsoriseJusquau string  `json:"sponsorise_jusquau"`
 }
 
 type Abonnement struct {
@@ -180,5 +182,3 @@ type Abonnement struct {
 	DateFin       string `json:"date_fin"`
 	Statut        string `json:"statut"`
 }
-
-

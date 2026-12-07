@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+	"sort"
 
 	"github.com/joho/godotenv"
 	"github.com/stripe/stripe-go/v82"
@@ -2335,18 +2336,26 @@ type ProjetPublic struct {
 	Description string  `json:"description"`
 	Avancement  float64 `json:"avancement"`
 	Auteur      string  `json:"auteur"`
+	Sponsorise  bool    `json:"sponsorise"`
 }
 
 // projets mis en avant par leurs auteurs, visibles par tout utilisateur connecté
 func getProjetsEnAvant(c *gin.Context) {
 	var projets []Projet
-	if err := db.Where("mis_en_avant = ?", true).Order("created_at DESC").Find(&projets).Error; err != nil {
+	if err := db.Where("mis_en_avant = ? OR sponsorise = ? ", true, true).Order("created_at DESC").Find(&projets).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"erreur": "Impossible de récupérer les projets"})
 		return
 	}
 
 	liste := []ProjetPublic{}
+	aujourdhui := time.Now().Format("2006-01-02")
 	for _, p := range projets {
+		actif := p.Sponsorise && p.SponsoriseJusquau >= aujourdhui
+
+		if !p.MisEnAvant && !actif {
+			continue
+		}
+
 		var auteur Utilisateur
 		nom := "Anonyme"
 		if err := db.First(&auteur, "id = ?", p.UtilisateurID).Error; err == nil {
@@ -2358,27 +2367,28 @@ func getProjetsEnAvant(c *gin.Context) {
 			Description: p.Description,
 			Avancement:  p.Avancement,
 			Auteur:      nom,
+			Sponsorise:  actif,
 		})
 	}
 
+	sort.SliceStable(liste, func(i, j int) bool {
+		return liste[i].Sponsorise && !liste[j].Sponsorise
+	})
 	c.JSON(http.StatusOK, liste)
 }
 
-
 type ResumeFinances struct {
-	NombreTransactions int   `json:"nombre_transactions"`
+	NombreTransactions int     `json:"nombre_transactions"`
 	TotalMontant       float64 `json:"total_montant"`
-	TotalCommission     float64 `json:"total_commission"`
-	TotalNet       float64 `json:"total_net"`
+	TotalCommission    float64 `json:"total_commission"`
+	TotalNet           float64 `json:"total_net"`
 }
 
-
-func getFinances (c *gin.Context) {
+func getFinances(c *gin.Context) {
 	var resumeFinances ResumeFinances
-	if err := db.Model(&Transaction{}).Where("statut = ? ", "REUSSI").Select("COUNT(*) AS nombre_transactions, COALESCE(SUM(montant),0) AS total_montant, COALESCE(SUM(commission),0) AS total_commission, COALESCE(sum(montant_net),0) AS total_net").Scan(&resumeFinances).Error ; err == nil{
+	if err := db.Model(&Transaction{}).Where("statut = ? ", "REUSSI").Select("COUNT(*) AS nombre_transactions, COALESCE(SUM(montant),0) AS total_montant, COALESCE(SUM(commission),0) AS total_commission, COALESCE(sum(montant_net),0) AS total_net").Scan(&resumeFinances).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"erreur": "Impossible de calculer les finances"})
 		return
 	}
 	c.JSON(http.StatusOK, resumeFinances)
 }
-

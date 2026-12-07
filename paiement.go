@@ -26,6 +26,7 @@ func payerElement(c *gin.Context) {
 	var annonce Annonce
 	var formation Formation
 	var prestation Prestation
+	var projet Projet
 
 	var nomElement string
 	var montant float64
@@ -124,7 +125,36 @@ func payerElement(c *gin.Context) {
 		nomElement = prestation.Nom
 		montant = prestation.Tarif
 		elementID = prestation.ID
-	} else {
+	 	} else if typeAchat == "PUBLICITE" {
+
+		//seul un pro peut sponsoriser
+		if role != "professionnel" {
+			c.JSON(http.StatusForbidden, gin.H{"erreur": "réservé aux professionnels"})
+			return
+		}
+
+		if err := db.First(&projet, "id = ?", id).Error; err != nil {
+			c.JSON(http.StatusNotFound, gin.H{"erreur": "projet introuvable"})
+			return
+		}
+
+		//le projet doit appartenir au pro qui paie
+		if projet.UtilisateurID != uint(userID.(float64)) {
+			c.JSON(http.StatusForbidden, gin.H{"erreur": "ce projet ne vous appartient pas"})
+			return
+		}
+
+		//pas de double campagne en cours
+		if projet.Sponsorise && projet.SponsoriseJusquau >= time.Now().Format("2006-01-02") {
+			c.JSON(http.StatusConflict, gin.H{"erreur": "projet déjà sponsorisé"})
+			return
+		}
+
+		nomElement = "Publicité : " + projet.Titre
+		montant = 100.0 //prix fixé par le serveur
+		elementID = projet.ID
+	
+	}else {
 		c.JSON(http.StatusBadRequest, gin.H{"erreur": "type d'achat invalide"})
 		return
 	}
@@ -204,8 +234,6 @@ func payerElement(c *gin.Context) {
 		return
 	}
 
-	creerFacture(transaction)
-
 	c.JSON(http.StatusOK, gin.H{"url": s.URL})
 }
 
@@ -272,6 +300,8 @@ func paiementSucces(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"erreur": "mise à jour impossible"})
 		return
 	}
+
+	creerFacture(transaction)
 
 	c.File("./static/paiement-succes.html")
 }
