@@ -125,7 +125,7 @@ func payerElement(c *gin.Context) {
 		nomElement = prestation.Nom
 		montant = prestation.Tarif
 		elementID = prestation.ID
-	 	} else if typeAchat == "PUBLICITE" {
+	} else if typeAchat == "PUBLICITE" {
 
 		//seul un pro peut sponsoriser
 		if role != "professionnel" {
@@ -153,8 +153,8 @@ func payerElement(c *gin.Context) {
 		nomElement = "Publicité : " + projet.Titre
 		montant = 100.0 //prix fixé par le serveur
 		elementID = projet.ID
-	
-	}else {
+
+	} else {
 		c.JSON(http.StatusBadRequest, gin.H{"erreur": "type d'achat invalide"})
 		return
 	}
@@ -288,10 +288,19 @@ func paiementSucces(c *gin.Context) {
 		}
 	}
 
+
 	//annonce vendue et depot paye
 	if transaction.TypeAchat == "ANNONCE" {
 		db.Model(&Annonce{}).Where("id = ?", transaction.ElementID).Update("statut", "VENDU")
 		db.Model(&DepotConteneur{}).Where("annonce_id = ?", transaction.ElementID).Update("paye", true)
+	}
+
+	if transaction.TypeAchat == "PUBLICITE" {
+		fin := time.Now().AddDate(0, 1, 0).Format("2006-01-02")
+		db.Model(&Projet{}).Where("id = ?", transaction.ElementID).Updates(map[string]interface{}{
+			"sponsorise":         true,
+			"sponsorise_jusquau": fin,
+		})
 	}
 
 	transaction.Statut = "REUSSI"
@@ -373,6 +382,14 @@ func creerFacture(transaction Transaction) {
 			return
 		}
 		description = "Prestation : " + prestation.Nom
+	}
+
+	if transaction.TypeAchat == "PUBLICITE" {
+		var projet Projet
+		if err := db.First(&projet, transaction.ElementID).Error; err != nil {
+			return
+		}
+		description = "Publicite : " + projet.Titre
 	}
 
 	var acheteur Utilisateur
