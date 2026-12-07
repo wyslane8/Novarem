@@ -6,9 +6,9 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
-	"sort"
 
 	"github.com/joho/godotenv"
 	"github.com/stripe/stripe-go/v82"
@@ -203,6 +203,8 @@ func main() {
 
 	r.GET("/admin/finances", authAdmin(), getFinances)
 
+	r.GET("/tableau-bord", authConnecte(), authProfessionnel(), getTableauBord)
+
 	r.Run(":8080")
 }
 
@@ -255,7 +257,7 @@ type ModifierUser struct {
 	Email      string `json:"email"`
 	MotDePasse string `json:"mot_de_passe"`
 	Role       string `json:"role"`
-	Actif      *bool   `json:"actif"`
+	Actif      *bool  `json:"actif"`
 }
 
 func modifierUtilisateur(c *gin.Context) {
@@ -2259,7 +2261,6 @@ func getMonAbonnement(c *gin.Context) {
 	}
 }
 
-
 func resilierAbonnement(c *gin.Context) {
 	userID, _ := c.Get("userID")
 
@@ -2283,7 +2284,6 @@ func getMonAbonnementsAdmin(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, abonnements)
 }
-
 
 func activerAbonnement(id uint, formule string) error {
 	maintenant := time.Now()
@@ -2326,7 +2326,6 @@ func choisirAbonnement(c *gin.Context) {
 	}
 	c.JSON(http.StatusCreated, gin.H{"message": "abonnement activé"})
 }
-
 
 func getFacturesAdmin(c *gin.Context) {
 	var factures []Facture
@@ -2399,4 +2398,61 @@ func getFinances(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, resumeFinances)
+}
+
+type TableauBord struct {
+	NombreProjets      int     `json:"nombre_projets"`
+	AvancementMoyen    float64 `json:"avancement_moyen"`
+	ProjetsMisEnAvant  int     `json:"projet_mis_en_avant"`
+	ProjetsSponsorises int     `json:"projets_sponsorises"`
+	TotalDepense       float64 `json:"total_depense"`
+	ObjetsRecuperes    int     `json:"objets_recuperes"`
+}
+
+func getTableauBord(c *gin.Context) {
+	userID, _ := c.Get("userID")
+	id := uint(userID.(float64))
+
+	// réservé à la formule Premium
+	var abonnement Abonnement
+	if err := db.Where("utilisateur_id = ? AND statut = ? AND formule = ?", id, "ACTIF", "PREMIUM").First(&abonnement).Error; err != nil {
+		c.JSON(http.StatusForbidden, gin.H{"erreur": "réservé à la formule Premium"})
+		return
+	}
+
+	var tb TableauBord
+
+	// projets : nombre, avancement moyen, nombre mis en avant
+	if err := db.Model(&Projet{}).Where("utilisateur_id = ?", id).
+		Select("COUNT(*) AS nombre_projets, COALESCE(AVG(avancement),0) AS avancement_moyen, COALESCE(SUM(CASE WHEN mis_en_avant = 1 THEN 1 ELSE 0 END),0) AS projets_mis_en_avant").
+		Scan(&tb).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"erreur": "impossible de calculer les projets"})
+		return
+	}
+
+	// campagnes de publicité encore actives
+	var nbSponso int64
+	aujourdhui := time.Now().Format("2006-01-02")
+	if err := db.Model(&Projet{}).Where("utilisateur_id = ? AND sponsorise = ? AND sponsorise_jusquau >= ?", id, true, aujourdhui).Count(&nbSponso).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"erreur": "impossible de calculer les campagnes"})
+		return
+	}
+	tb.ProjetsSponsorises = int(nbSponso)
+
+	// total dépensé (paiements réussis)
+	if err := db.Model(&Transaction{}).Where("utilisateur_id = ? AND statut = ?", id, "REUSSI").
+		Select("COALESCE(SUM(montant),0)").Scan(&tb.TotalDepense).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"erreur": "impossible de calculer les dépenses"})
+		return
+	}
+
+	// objets récupérés dans les conteneurs
+	var nbRecup int64
+	if err := db.Model(&DepotConteneur{}).Where("professionnel_id = ? AND statut = ?", id, "RECUPERE").Count(&nbRecup).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"erreur": "impossible de calculer les récupérations"})
+		return
+	}
+	tb.ObjetsRecuperes = int(nbRecup)
+
+	c.JSON(http.StatusOK, tb)
 }

@@ -34,6 +34,7 @@ function afficherSection(nom) {
     if (nom === "mes-demandes-annonces") chargerMesDemandesAnnonces();
     if (nom === "notifications") chargerNotifications()
     if (nom === "communaute") chargerCommunaute()
+    if (nom === "tableau-bord") chargerTableauBord()
 }
 
 
@@ -767,4 +768,40 @@ async function chargerCommunaute() {
         </div>
     </div>`;
     });
+}
+
+async function chargerTableauBord() {
+    const reponse = await fetch("/tableau-bord", {
+        headers: { "Authorization": "Bearer " + token }
+    });
+    const div = document.getElementById("contenu-tableau-bord");
+    div.innerHTML = "";
+
+    if (reponse.status === 403) {
+        div.innerHTML = `<p class="text-muted">Le tableau de bord est réservé à la formule Premium. Choisissez-la dans l'onglet Abonnement.</p>`;
+        return;
+    }
+    if (!reponse.ok) {
+        div.innerHTML = `<p class="text-muted">Impossible de charger le tableau de bord.</p>`;
+        return;
+    }
+
+    const t = await reponse.json();
+    const carte = (titre, valeur) => `
+        <div class="col-md-4 mb-3">
+            <div class="card text-center">
+                <div class="card-body">
+                    <h6 class="text-muted">${titre}</h6>
+                    <h4>${valeur}</h4>
+                </div>
+            </div>
+        </div>`;
+
+    div.innerHTML =
+        carte("Projets", t.nombre_projets) +
+        carte("Avancement moyen", t.avancement_moyen.toFixed(0) + " %") +
+        carte("Projets mis en avant", t.projet_mis_en_avant) +
+        carte("Campagnes de publicité actives", t.projets_sponsorises) +
+        carte("Total dépensé", t.total_depense.toFixed(2) + " €") +
+        carte("Objets récupérés", t.objets_recuperes);
 }

@@ -41,7 +41,9 @@ function afficherSection(nom) {
     if (nom === "demandes") chargerDemandesAnnonces();
     if (nom === "profil") chargerProfil();
     if (nom === "notifications") chargerNotifications()
-        
+   
+
+
 }
 
 document.querySelectorAll("[data-section]").forEach(bouton => {
@@ -901,7 +903,7 @@ async function chargerProjets() {
         if (p.mis_en_avant) {
             badge = `<span class="badge bg-warning text-dark">Mis en avant</span>`;
         }
-                div.innerHTML += `
+        div.innerHTML += `
     <div class="card mb-3">
         <div class="card-body">
             <h5 class="card-title">${p.titre} ${badge}</h5>
@@ -1103,3 +1105,5 @@ async function marquerLue(id) {
     });
     chargerNotifications();
 }
+
+
