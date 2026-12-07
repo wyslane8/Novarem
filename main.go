@@ -2259,44 +2259,6 @@ func getMonAbonnement(c *gin.Context) {
 	}
 }
 
-func choisirAbonnement(c *gin.Context) {
-
-	var in AbonnementInput
-	if err := c.ShouldBindJSON(&in); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"erreur": "données incorrectes"})
-		return
-	}
-
-	if in.Formule != "GRATUIT" && in.Formule != "PRO" && in.Formule != "PREMIUM" {
-		c.JSON(http.StatusBadRequest, gin.H{"erreur": "formule invalide"})
-		return
-	}
-
-	userID, _ := c.Get("userID")
-	id := uint(userID.(float64))
-
-	maintenant := time.Now()
-	a := Abonnement{
-		UtilisateurID: id,
-		Formule:       in.Formule,
-		DateDebut:     maintenant.Format("02/01/2006"),
-		DateFin:       maintenant.AddDate(0, 1, 0).Format("02/01/2006"),
-		Statut:        "ACTIF",
-	}
-
-	err := db.Transaction(func(tx *gorm.DB) error {
-		// l'ancien abonnement actif est résilié avant de créer le nouveau
-		if err := tx.Model(&Abonnement{}).Where("utilisateur_id = ? AND statut = ?", id, "ACTIF").Update("statut", "RESILIE").Error; err != nil {
-			return err
-		}
-		return tx.Create(&a).Error
-	})
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"erreur": "enregistrement impossible"})
-		return
-	}
-	c.JSON(http.StatusCreated, a)
-}
 
 func resilierAbonnement(c *gin.Context) {
 	userID, _ := c.Get("userID")
@@ -2321,6 +2283,50 @@ func getMonAbonnementsAdmin(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, abonnements)
 }
+
+
+func activerAbonnement(id uint, formule string) error {
+	maintenant := time.Now()
+	a := Abonnement{
+		UtilisateurID: id,
+		Formule:       formule,
+		DateDebut:     maintenant.Format("02/01/2006"),
+		DateFin:       maintenant.AddDate(0, 1, 0).Format("02/01/2006"),
+		Statut:        "ACTIF",
+	}
+
+	return db.Transaction(func(tx *gorm.DB) error {
+		// l'ancien abonnement actif est résilié avant de créer le nouveau
+		if err := tx.Model(&Abonnement{}).Where("utilisateur_id = ? AND statut = ?", id, "ACTIF").Update("statut", "RESILIE").Error; err != nil {
+			return err
+		}
+		return tx.Create(&a).Error
+	})
+}
+
+func choisirAbonnement(c *gin.Context) {
+	var in AbonnementInput
+	if err := c.ShouldBindJSON(&in); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"erreur": "données incorrectes"})
+		return
+	}
+
+	// les formules payantes ne s'activent qu'après un paiement confirmé
+	if in.Formule != "GRATUIT" {
+		c.JSON(http.StatusPaymentRequired, gin.H{"erreur": "paiement requis pour cette formule"})
+		return
+	}
+
+	userID, _ := c.Get("userID")
+	id := uint(userID.(float64))
+
+	if err := activerAbonnement(id, in.Formule); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"erreur": "enregistrement impossible"})
+		return
+	}
+	c.JSON(http.StatusCreated, gin.H{"message": "abonnement activé"})
+}
+
 
 func getFacturesAdmin(c *gin.Context) {
 	var factures []Facture

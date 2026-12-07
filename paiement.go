@@ -14,6 +14,9 @@ import (
 	"github.com/stripe/stripe-go/v82/checkout/session"
 )
 
+var formulesPayantes = map[string]string{"1": "PRO", "2": "PREMIUM"}
+var tarifsAbonnement = map[string]float64{"PRO": 15, "PREMIUM": 30}
+
 func payerElement(c *gin.Context) {
 	userID, exists := c.Get("userID")
 	if !exists {
@@ -154,6 +157,32 @@ func payerElement(c *gin.Context) {
 		montant = 100.0 //prix fixé par le serveur
 		elementID = projet.ID
 
+	} else if typeAchat == "ABONNEMENT" {
+
+		//seul un pro peut s'abonner
+		if role != "professionnel" {
+			c.JSON(http.StatusForbidden, gin.H{"erreur": "réservé aux professionnels"})
+			return
+		}
+
+		formule, ok := formulesPayantes[id]
+		if !ok {
+			c.JSON(http.StatusBadRequest, gin.H{"erreur": "formule invalide"})
+			return
+		}
+
+		//pas de double abonnement identique
+		var actuel Abonnement
+		if err := db.Where("utilisateur_id = ? AND statut = ? AND formule = ?", uint(userID.(float64)), "ACTIF", formule).First(&actuel).Error; err == nil {
+			c.JSON(http.StatusConflict, gin.H{"erreur": "vous avez déjà cette formule"})
+			return
+		}
+
+		n, _ := strconv.Atoi(id)
+		nomElement = "Abonnement " + formule
+		montant = tarifsAbonnement[formule]
+		elementID = uint(n)
+
 	} else {
 		c.JSON(http.StatusBadRequest, gin.H{"erreur": "type d'achat invalide"})
 		return
@@ -288,7 +317,6 @@ func paiementSucces(c *gin.Context) {
 		}
 	}
 
-
 	//annonce vendue et depot paye
 	if transaction.TypeAchat == "ANNONCE" {
 		db.Model(&Annonce{}).Where("id = ?", transaction.ElementID).Update("statut", "VENDU")
@@ -301,6 +329,15 @@ func paiementSucces(c *gin.Context) {
 			"sponsorise":         true,
 			"sponsorise_jusquau": fin,
 		})
+	}
+
+	//abonnement payé : on l'active
+	if transaction.TypeAchat == "ABONNEMENT" {
+		formule := formulesPayantes[strconv.Itoa(int(transaction.ElementID))]
+		if err := activerAbonnement(transaction.UtilisateurID, formule); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"erreur": "activation de l'abonnement impossible"})
+			return
+		}
 	}
 
 	transaction.Statut = "REUSSI"
@@ -390,6 +427,10 @@ func creerFacture(transaction Transaction) {
 			return
 		}
 		description = "Publicite : " + projet.Titre
+	}
+
+	if transaction.TypeAchat == "ABONNEMENT" {
+		description = "Abonnement : " + formulesPayantes[strconv.Itoa(int(transaction.ElementID))]
 	}
 
 	var acheteur Utilisateur

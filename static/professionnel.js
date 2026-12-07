@@ -32,8 +32,8 @@ function afficherSection(nom) {
     if (nom === "abonnement") chargerAbonnement();
     if (nom === "factures") chargerFactures();
     if (nom === "mes-demandes-annonces") chargerMesDemandesAnnonces();
-    if(nom === "notifications") chargerNotifications()
-    if(nom === "communaute")chargerCommunaute()
+    if (nom === "notifications") chargerNotifications()
+    if (nom === "communaute") chargerCommunaute()
 }
 
 
@@ -100,7 +100,7 @@ function afficherCatalogue() {
         if (demande) {
             action = `<span class="badge bg-secondary">Demande envoyée</span>`;
         }
-                const ligne = `
+        const ligne = `
             <tr>
                 <td>${u.titre}</td>
                 <td>${u.description}</td>
@@ -194,7 +194,7 @@ async function chargerMesDemandesAnnonces() {
 }
 
 
-async function payerAnnonce(id){
+async function payerAnnonce(id) {
     if (!confirm("Procéder au paiement ?")) {
         return;
     }
@@ -210,7 +210,7 @@ async function payerAnnonce(id){
     }
 }
 
-async function sponsoriserProjet(id){
+async function sponsoriserProjet(id) {
     if (!confirm("Voulez-vous sponsoriser ce projet ?")) {
         return;
     }
@@ -475,14 +475,14 @@ async function chargerProjets() {
         return;
     }
 
-    const aujourdhui = new Date().toISOString().slice(0,10)
+    const aujourdhui = new Date().toISOString().slice(0, 10)
 
     projet.forEach(p => {
         let badge = ""
         if (p.mis_en_avant) {
             badge = `<span class="badge bg-warning text-dark">Mis en avant</span>`;
         }
-        if(p.sponsorise && p.sponsorise_jusquau >= aujourdhui){
+        if (p.sponsorise && p.sponsorise_jusquau >= aujourdhui) {
             badge += `<span class="badge bg-success ">Sponsorise jusqu'au ${p.sponsorise_jusquau} </span>`;
         }
         div.innerHTML += `
@@ -584,6 +584,24 @@ async function chargerAbonnement() {
 }
 
 async function choisirFormule(formule) {
+    // formules payantes : paiement Stripe (les codes 1 et 2 correspondent à ceux du serveur)
+    const codes = { PRO: 1, PREMIUM: 2 };
+    if (codes[formule]) {
+        if (!confirm("Souscrire à la formule " + formule + " ?")) {
+            return;
+        }
+        const reponsePaiement = await fetch(`/paiement/ABONNEMENT/${codes[formule]}`, {
+            method: "POST",
+            headers: { "Authorization": "Bearer " + token }
+        });
+        if (reponsePaiement.ok) {
+            const data = await reponsePaiement.json();
+            window.location.href = data.url;
+        } else {
+            await afficherResultat(reponsePaiement);
+        }
+        return;
+    }
     const reponse = await fetch(`/abonnement`, {
         method: "POST",
         headers: {
@@ -674,7 +692,7 @@ async function telechargerFacture(id) {
     lien.href = URL.createObjectURL(fichier);
     lien.download = "facture-" + id + ".pdf";
     lien.click();
-}async function chargerNotifications() {
+} async function chargerNotifications() {
     const reponse = await fetch("/notifications", {
         headers: { "Authorization": "Bearer " + token }
     });
