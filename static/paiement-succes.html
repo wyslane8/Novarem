@@ -1,0 +1,50 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>NovaRem | Paiement réussi</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="/static/paiement.css" rel="stylesheet">
+</head>
+
+<body>
+
+    <main class="container">
+        <div class="card paiement-card text-center">
+            <div class="card-body p-5">
+
+                <div class="icone-succes mb-3">✓</div>
+
+                <h1 class="h3 mb-3">Paiement effectué !</h1>
+
+                <p class="text-muted">
+                    Votre paiement a bien été confirmé.
+                    Merci pour votre confiance !
+                </p>
+
+                <button onclick ="retourAccueil()" class="btn btn-primary mt-3">
+                    Retour à l'accueil
+                </button>>
+                <script>
+                    function retourAccueil(){
+                        const role = localStorage.getItem("role")
+                        const pages = {
+                            particulier: "/static/particulier.html",
+                            professionnel: "/static/professionnel.html",
+                            salarie: "/static/salarie.html",
+                            admin: "/static/admin.html"
+                        };
+                        window.location.href = pages[role] || "/static/index.html"
+                    }
+                </script>
+
+            </div>
+        </div>
+    </main>
+
+</body>
+</html>

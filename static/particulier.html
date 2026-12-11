@@ -3,21 +3,19 @@
 
 <head>
     <meta charset="UTF-8">
-    <title>Espace Particulier - UpcycleConnect</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>UpcycleConnect | Particulier</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="/static/particulier.css" rel="stylesheet">
     <style>
         .tuto-overlay {
             position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
+            inset: 0;
             background: rgba(0, 0, 0, 0.6);
             display: flex;
             align-items: center;
             justify-content: center;
-            z-index: 1000;
+            z-index: 2000;
         }
 
         .tuto-box {
@@ -27,174 +25,366 @@
             max-width: 400px;
             text-align: center;
         }
+
+        .navbar .nav-link.active {
+            font-weight: bold;
+            text-decoration: underline;
+        }
+
+        .sujet-forum {
+            cursor: pointer;
+        }
     </style>
 </head>
 
 <body>
-    <nav class="navbar navbar-expand-lg navbar-light bg-light">
+    <nav class="navbar navbar-expand-xl navbar-light bg-light">
         <div class="container">
-            <a class="navbar-brand" href="#">UpcycleConnect</a>
+            <a class="navbar-brand" href="#">UpcycleConnect | Particulier</a>
             <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#menu">
                 <span class="navbar-toggler-icon"></span>
             </button>
             <div class="collapse navbar-collapse" id="menu">
-                <ul class="navbar-nav">
-                    <li class="nav-item">
-                        <button class="nav-link" data-section="accueil" data-i18n="accueil">Accueil</button>
+                <ul class="navbar-nav me-auto">
+                    <li class="nav-item"><button class="nav-link" data-section="accueil"
+                            data-i18n="accueil">Accueil</button></li>
+                    <li class="nav-item"><button class="nav-link" data-section="depot" data-i18n="depot">Mes
+                            annonces</button></li>
+                    <li class="nav-item"><button class="nav-link" data-section="demandes">Demandes sur mes annonces</button></li>
+                    <li class="nav-item"><button class="nav-link" data-section="catalogue"
+                            data-i18n="catalogue">Catalogue</button></li>
+                    <li class="nav-item"><button class="nav-link" data-section="conseil"
+                            data-i18n="conseils">Conseils</button></li>
+                    <li class="nav-item"><button class="nav-link" data-section="evenements"
+                            data-i18n="evenements">Évènements</button></li>
+                    <li class="nav-item"><button class="nav-link" data-section="prestations"
+                            data-i18n="prestations">Prestations et formations</button></li>
+                    <li class="nav-item"><button class="nav-link" data-section="projets"
+                            data-i18n="projets">Projets</button></li>
+                    <li class="nav-item"><button class="nav-link" data-section="conteneur" data-i18n="conteneur">Dépôt
+                            en conteneur</button></li>
+                    <li class="nav-item"><button class="nav-link" data-section="forum" data-i18n="forum">Forum</button>
                     </li>
-                    <li class="nav-item">
-                        <button class="nav-link" data-section="depot" data-i18n="depot">Dépôt</button>
-                    </li>
-                    <li class="nav-item">
-                        <button class="nav-link" data-section="catalogue" data-i18n="catalogue">Catalogue</button>
-                    </li>
-                    <li class="nav-item">
-                        <button class="nav-link" data-section="conseil" data-i18n="conseils">Conseils</button>
-                    </li>
-                    <li class="nav-item">
-                        <button class="nav-link" data-section="evenements" data-i18n="evenements">Evènements</button>
-                    </li>
-                    <li class="nav-item">
-                        <button class="nav-link" data-section="profil" data-i18n="profil">Profil</button>
-                    </li>
-                    <li class="nav-item">
-                        <button class="nav-link" data-section="conteneur" data-i18n="conteneur">Conteneur</button>
-                    </li>
+                    <li class="nav-item"><button class="nav-link" data-section="actualites"
+                            data-i18n="actualites">Actualités</button></li>
+                    <li class="nav-item"><button class="nav-link" data-section="factures"
+                            data-i18n="factures">Factures</button></li>
+                    <li class="nav-item"><button class="nav-link" data-section="notifications">Notifications</button></li>
+                    <li class="nav-item"><button class="nav-link" data-section="profil"
+                            data-i18n="profil">Profil</button></li>
                 </ul>
-                <button class="btn btn-sm btn-outline-dark" onclick="traduire('fr')">FR</button>
-                <button class="btn btn-sm btn-outline-dark" onclick="traduire('en')">EN</button>
-                <button class="btn btn-sm btn-outline-dark" onclick="traduire('es')">ES</button>
-                <button class="btn btn-outline-secondary ms-auto" id="btn-logout">Déconnexion</button>
+                <div class="d-flex align-items-center gap-1">
+                    <span id ="selecteur-langues"></span>
+                    <button class="btn btn-sm btn-outline-secondary ms-2" id="btn-logout"
+                        data-i18n="deconnexion">Déconnexion</button>
+                </div>
             </div>
         </div>
     </nav>
 
-    <main class="container mt-4">
-
+    <main class="container mt-4 mb-5">
+        <!-- Accueil -->
         <section id="section-accueil">
-            <h1>Bonjour <span id="accueil-nom"></span></h1>
-            <div class="card mt-3" style="max-width:300px">
-                <div class="card-body text-center">
-                    <h5 class="card-title" data-i18n="monScore">Mon Score</h5>
-                    <p class="display-4" id="score-valeur">0</p>
-                    <p class="text-muted" data-i18n="points">points</p>
+
+            <h1>
+                <span data-i18n="bonjour">Bonjour</span>
+                <span id="accueil-nom"></span> 👋
+            </h1>
+            <p class="text-muted">Bienvenue dans votre espace UpcycleConnect.</p>
+
+            <!-- Tableau de bord -->
+            <div class="row mt-4">
+
+                <div class="col-md-3 mb-3">
+                    <div class="card text-center h-100">
+                        <div class="card-body">
+                            <h6 class="text-muted">Mon score</h6>
+                            <p class="display-5 mb-0" id="score-valeur">0</p>
+                            <small class="text-muted">points</small>
+                            <div class="progress mt-3">
+                                <div class="progress-bar" id="score-barre" role="progressbar" style="width: 0%">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-3 mb-3">
+                    <div class="card text-center h-100">
+                        <div class="card-body">
+                            <h6 class="text-muted">Mes annonces</h6>
+                            <p class="display-5 mb-0" id="accueil-nombre-annonces">0</p>
+                            <small class="text-muted">annonces publiées</small>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-3 mb-3">
+                    <div class="card text-center h-100">
+                        <div class="card-body">
+                            <h6 class="text-muted">Demandes reçues</h6>
+                            <p class="display-5 mb-0" id="accueil-nombre-demandes">0</p>
+                            <small class="text-muted">à consulter</small>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-3 mb-3">
+                    <div class="card text-center h-100">
+                        <div class="card-body">
+                            <h6 class="text-muted">Mes dépôts</h6>
+                            <p class="display-5 mb-0" id="accueil-nombre-depots">0</p>
+                            <small class="text-muted">dépôts en cours</small>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3 mb-3">
+                    <div class="card text-center h-100">
+                        <div class="card-body">
+                            <h6 class="text-muted">Déchets évités</h6>
+                            <p class="display-5 mb-0" id="impact-dechets">0</p>
+                            <small class="text-muted">kg</small>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-3 mb-3">
+                    <div class="card text-center h-100">
+                        <div class="card-body">
+                            <h6 class="text-muted">CO₂ évité</h6>
+                            <p class="display-5 mb-0" id="impact-co2">0</p>
+                            <small class="text-muted">kg</small>
+                        </div>
+                    </div>
                 </div>
             </div>
-            <div class="progress mt-3" style="max-width:300px">
-                <div class="progress-bar" id="score-barre" role="progressbar" style="width: 0%"></div>
-            </div>
-            <h2 class="mt-4" data-i18n="mesDepots">Mes derniers dépôts</h2>
+
+            <!-- Dernières annonces -->
+            <h2 class="mt-4">Mes dernières annonces</h2>
             <div id="accueil-depots"></div>
-            <h2 class="mt-4" data-i18n="monPlanning">Mon planning</h2>
+
+
+            <!-- Planning -->
+            <h2 class="mt-4">Mon planning</h2>
             <div id="accueil-planning"></div>
-        </section>
 
-
-        <section id="section-conteneur" class="d-none">
-            <h1 data-i18n="conteneurTitre">Conteneur</h1>
-            <div id="liste-conteneur"></div>
-
-            <h2 class="mt-4" data-i18n="demanderDepot">Demander un dépôt en conteneur</h2>
-            <form id="form-conteneur">
-                <div class="mb-2">
-                    <select id="conteneur-annonce" class="form-control" required>
-
-                    </select>
-                </div>
-                <button type="submit" class="btn btn-primary" data-i18n="envoyerDemande">Envoyer la demande</button>
-            </form>
+            <!-- Réservations -->
+            <h2 class="mt-4">Mes réservations</h2>
+            <div id="accueil-reservations"></div>
 
         </section>
 
-        <section id="section-depot" class="d-none">
-            <h1 data-i18n="mesDepotsTitre">Mes dépôts</h1>
+        <!-- annonces -->
+        <section id="section-depot">
+            <h1 data-i18n="mesDepotsTitre">Mes annonces</h1>
+            <div class="table-responsive">
+                <table class="table table-striped mt-3">
+                    <thead>
+                        <tr>
+                            <th data-i18n="colTitre">Titre</th>
+                            <th data-i18n="colDescription">Description</th>
+                            <th data-i18n="colType">Type</th>
+                            <th data-i18n="colPrix">Prix</th>
+                            <th data-i18n="colStatut">Statut</th>
+                            <th data-i18n="colActions">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableau-depots"></tbody>
+                </table>
+            </div>
 
-            <table class="table table-striped mt-3">
-                <thead>
-                    <tr>
-                        <th data-i18n="colTitre">Titre</th>
-                        <th data-i18n="colDescription">Description</th>
-                        <th data-i18n="colType">Type</th>
-                        <th data-i18n="colPrix">Prix</th>
-                        <th data-i18n="colStatut">Statut</th>
-                        <th data-i18n="colActions">Actions</th>
-                    </tr>
-                </thead>
-                <tbody id="tableau-depots"></tbody>
-            </table>
-
-            <h2 class="mt-4" data-i18n="deposerObjet">Déposer un objet</h2>
-            <form id="form-depot">
+            <h2 class="mt-4" data-i18n="deposerObjet">Créer une annonce</h2>
+            <form id="form-depot" style="max-width:500px">
                 <div class="mb-2">
-                    <input type="text" id="depot-titre" data-i18n-placeholder="phTitre" class="form-control" required>
+                    <input type="text" id="depot-titre" data-i18n-placeholder="phTitre" placeholder="Titre"
+                        class="form-control" required>
                 </div>
                 <div class="mb-2">
-                    <input type="text" id="depot-description" data-i18n-placeholder="phDescription" class="form-control"
-                        required>
+                    <input type="text" id="depot-description" data-i18n-placeholder="phDescription"
+                        placeholder="Description" class="form-control" required>
                 </div>
                 <div class="mb-2">
+                    <label for="depot-type" data-i18n="categorie">Catégorie</label>
                     <select id="depot-type" class="form-control">
-                        <option value="Mobilier">Mobilier</option>
-                        <option value="Vêtements">Vêtements</option>
-                        <option value="Électronique">Électronique</option>
-                        <option value="Décoration">Décoration</option>
+                        <option value="Mobilier" data-i18n="catMobilier">Mobilier</option>
+                        <option value="Vêtements" data-i18n="catVetements">Vêtements</option>
+                        <option value="Électronique" data-i18n="catElectronique">Électronique</option>
+                        <option value="Décoration" data-i18n="catDecoration">Décoration</option>
                     </select>
                 </div>
                 <div class="mb-2">
-                    <input type="number" id="depot-prix" data-i18n-placeholder="phPrix" class="form-control" step="0.01"
-                        min="0" required>
+                    <label for="depot-nature" data-i18n="typeAnnonce">Type d'annonce</label>
+                    <select id="depot-nature" class="form-control" required>
+                        <option value="VENTE" data-i18n="vente">Vente</option>
+                        <option value="DON" data-i18n="don">Don</option>
+                    </select>
                 </div>
-                <button type="submit" class="btn btn-primary">Déposer</button>
+                <div class="mb-2">
+                    <input type="number" id="depot-prix" data-i18n-placeholder="phPrix" placeholder="Prix (€)"
+                        class="form-control" step="0.01" min="0" required>
+                </div>
+                <p id="info-commission" class="text-muted small"></p>
+                <button type="submit" class="btn btn-primary" data-i18n="publierAnnonce">Publier l'annonce</button>
             </form>
         </section>
 
-
-        <section id="section-catalogue" class="d-none">
-            <h1 data-i18n="catalogueTitre">Catalogue</h1>
-            <input type="text" id="recherche-catalogue" data-i18n-placeholder="phRecherche" placeholder="Rechercher...">
-            <select id="filtre-categorie">
-                <option value="" data-i18n="toutesCategories">Toutes les catégories</option>
-                <option value="Mobilier" data-i18n="catMobilier">Mobilier</option>
-                <option value="Vêtements" data-i18n="catVetements">Vêtements</option>
-                <option value="Électronique" data-i18n="catElectronique">Électronique</option>
-                <option value="Décoration" data-i18n="catDecoration">Décoration</option>
-            </select>
-            <table class="table table-striped mt-3">
-                <thead>
-                    <tr>
-                        <th data-i18n="colTitre">Titre</th>
-                        <th data-i18n="colDescription">Description</th>
-                        <th data-i18n="colType">Type</th>
-                        <th data-i18n="colPrix">Prix</th>
-                    </tr>
-                </thead>
-                <tbody id="tableau-catalogue"></tbody>
-            </table>
-
+        <!-- demandes des pros -->
+        <section id="section-demandes">
+            <h1>Demandes des professionnels</h1>
+            <div id="accueil-demandes"></div>
         </section>
 
+        <!-- catalogue -->
+        <section id="section-catalogue">
+            <h1 data-i18n="catalogueTitre">Catalogue</h1>
+            <div class="d-flex flex-wrap gap-2 mt-3">
+                <input type="text" id="recherche-catalogue" class="form-control" style="max-width:300px"
+                    data-i18n-placeholder="phRecherche" placeholder="Rechercher...">
+                <select id="filtre-categorie" class="form-control" style="max-width:250px">
+                    <option value="" data-i18n="toutesCategories">Toutes les catégories</option>
+                    <option value="Mobilier" data-i18n="catMobilier">Mobilier</option>
+                    <option value="Vêtements" data-i18n="catVetements">Vêtements</option>
+                    <option value="Électronique" data-i18n="catElectronique">Électronique</option>
+                    <option value="Décoration" data-i18n="catDecoration">Décoration</option>
+                </select>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-striped mt-3">
+                    <thead>
+                        <tr>
+                            <th data-i18n="colTitre">Titre</th>
+                            <th data-i18n="colDescription">Description</th>
+                            <th data-i18n="colType">Type</th>
+                            <th data-i18n="colPrix">Prix</th>
+                            <th data-i18n="colAction">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableau-catalogue"></tbody>
+                </table>
+            </div>
+        </section>
 
-        <section id="section-conseil" class="d-none">
+        <!-- conseils -->
+        <section id="section-conseil">
             <h1 data-i18n="conseilsTitre">Conseils</h1>
             <div id="liste-conseils"></div>
         </section>
 
-        <section id="section-evenements" class="d-none">
-            <h1 data-i18n="evenementsTitre">Événements</h1>
+        <!-- events -->
+        <section id="section-evenements">
+            <h1 data-i18n="evenementsTitre">Évènements</h1>
             <div id="liste-evenements-dispo"></div>
         </section>
 
-        <section id="section-profil" class="d-none">
-            <h1 data-i18n="monProfil">Mon profil</h1>
+        <!-- presta -->
+        <section id="section-prestations">
+            <h1 data-i18n="prestations">Prestations et formations</h1>
+            <select id="filtre-prestations" class="form-control mb-3" style="max-width: 300px;">
+                <option value="" data-i18n="toutesOffres">Toutes les offres</option>
+            </select>
+            <div id="liste-prestations"></div>
+        </section>
 
+        <!-- projets -->
+        <section id="section-projets">
+            <h1 data-i18n="projetsTitre">Mes projets d'upcycling</h1>
+            <form id="form-projet" class="mb-4" style="max-width:500px">
+                <input id="projet-titre" class="form-control mb-2" data-i18n-placeholder="phTitreProjet"
+                    placeholder="Titre du projet" required>
+                <textarea id="projet-description" class="form-control mb-2" data-i18n-placeholder="phDescription"
+                    placeholder="Description" required></textarea>
+                <label for="projet-avancement" data-i18n="avancement">Avancement (%)</label>
+                <input id="projet-avancement" type="number" min="0" max="100" class="form-control mb-2" value="0"
+                    required>
+                <div class="form-check mb-2">
+                    <input id="projet-avant" type="checkbox" class="form-check-input">
+                    <label for="projet-avant" class="form-check-label" data-i18n="mettreEnAvant">Mettre en avant</label>
+                </div>
+                <button id="btn-projet" class="btn btn-primary" type="submit">Créer</button>
+                <button id="btn-annuler-projet" class="btn btn-outline-secondary d-none" type="button"
+                    data-i18n="annuler">Annuler</button>
+            </form>
+            <div id="liste-projets"></div>
+        </section>
+
+        <!-- conteneur -->
+        <section id="section-conteneur">
+            <h1 data-i18n="conteneurTitre">Dépôt en conteneur</h1>
+            <div id="liste-conteneurs"></div>
+
+        </section>
+
+        <!-- notif-->
+        <section id="section-notifications">
+            <h1 data-i18n="notificationTitre">Notifications</h1>
+            <div id="liste-notifications"></div>
+
+        </section>
+
+        <!-- forum -->
+        <section id="section-forum">
+            <h1 data-i18n="forumTitre">Forum de la communauté</h1>
+
+            <div id="forum-liste">
+                <h2 class="mt-3" data-i18n="nouveauSujet">Nouveau sujet</h2>
+                <form id="form-sujet" class="mb-4" style="max-width:600px">
+                    <input id="sujet-titre" class="form-control mb-2" data-i18n-placeholder="phTitreSujet"
+                        placeholder="Titre du sujet" required>
+                    <textarea id="sujet-contenu" class="form-control mb-2" data-i18n-placeholder="phMessage"
+                        placeholder="Votre message" required></textarea>
+                    <button class="btn btn-primary" type="submit" data-i18n="publier">Publier</button>
+                </form>
+                <h2 data-i18n="sujets">Sujets</h2>
+                <div id="liste-sujets"></div>
+            </div>
+
+            <div id="forum-sujet" class="d-none">
+                <button id="btn-retour-forum" class="btn btn-outline-secondary mb-3" data-i18n="retourSujets">← Retour
+                    aux sujets</button>
+                <h2 id="sujet-affiche-titre"></h2>
+                <div id="liste-messages"></div>
+                <form id="form-message" style="max-width:600px">
+                    <textarea id="message-contenu" class="form-control mb-2" data-i18n-placeholder="phRepondre"
+                        placeholder="Répondre..." required></textarea>
+                    <button class="btn btn-primary" type="submit" data-i18n="repondre">Répondre</button>
+                </form>
+            </div>
+        </section>
+
+        <!-- actu -->
+        <section id="section-actualites">
+            <h1 data-i18n="actualitesTitre">Actualités</h1>
+            <div id="liste-actualites"></div>
+        </section>
+
+
+        <!-- factures -->
+        <section id="section-factures">
+            <h1 data-i18n="facturesTitre">Mes factures</h1>
+            <div class="table-responsive">
+                <table class="table table-striped">
+                    <thead>
+                        <tr>
+                            <th data-i18n="colNumero">N°</th>
+                            <th data-i18n="colDate">Date</th>
+                            <th data-i18n="colDescription">Description</th>
+                            <th data-i18n="colMontant">Montant</th>
+                            <th>PDF</th>
+                            <th>Justificatif</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableau-factures"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- profil -->
+        <section id="section-profil">
+            <h1 data-i18n="monProfil">Mon profil</h1>
             <div class="card mb-4" style="max-width:500px">
                 <div class="card-body">
-                    <div class="d-flex align-items-center mb-3">
-                        <div class="ms-3">
-                            <h4 class="mb-0" id="profil-affiche-nom"></h4>
-                            <span class="badge bg-success" id="profil-affiche-role"></span>
-                        </div>
-                    </div>
+                    <h4 class="mb-0" id="profil-affiche-nom"></h4>
+                    <span class="badge bg-success" id="profil-affiche-role"></span>
                     <hr>
                     <p class="mb-1"><strong data-i18n="labelEmail">Email :</strong> <span
                             id="profil-affiche-email"></span></p>
@@ -204,35 +394,40 @@
             </div>
 
             <h2 data-i18n="modifierInfos">Modifier mes informations</h2>
-
-            <form id="form-profil">
-                <!--margin bottom -->
+            <form id="form-profil" style="max-width:500px">
                 <div class="mb-2">
-                    <!-- placeholder texte gris qui s'affcihe dans le champs vide != de label-->
-                    <input type="text" id="profil-nom" data-i18n-placeholder="phNom" class="form-control" required>
+                    <input type="text" id="profil-nom" data-i18n-placeholder="phNom" placeholder="Nom"
+                        class="form-control" required>
                 </div>
                 <div class="mb-2">
-                    <input type="email" id="profil-email" data-i18n-placeholder="phEmail" class="form-control" required>
+                    <input type="email" id="profil-email" data-i18n-placeholder="phEmail" placeholder="Email"
+                        class="form-control" required>
                 </div>
                 <div class="mb-2">
-                    <input type="password" id="profil-mdp" data-i18n-placeholder="phNouveauMdp" class="form-control">
+                    <input type="password" id="profil-mdp" data-i18n-placeholder="phNouveauMdp"
+                        placeholder="Nouveau mot de passe (facultatif)" class="form-control">
                 </div>
-                <button type="submit" class="btn btn-primary" data-i18n="enregistrer">Enregister</button>
+                <button type="submit" class="btn btn-primary" data-i18n="enregistrer">Enregistrer</button>
             </form>
+            <button type="button" class="btn btn-outline-primary mt-3" id="btn-revoir-tuto"
+                data-i18n="revoirTuto">Revoir le tutoriel</button>
         </section>
 
     </main>
 
+    <!-- tuto -->
     <div id="tuto-overlay" class="tuto-overlay d-none">
         <div class="tuto-box">
-            <h3 id="tuto-titre">Titre</h3>
-            <p id=tuto-texte>Texte</p>
+            <h3 id="tuto-titre"></h3>
+            <p id="tuto-texte"></p>
+            <button class="btn btn-outline-secondary" id="tuto-passer">Passer</button>
             <button class="btn btn-primary" id="tuto-suivant">Suivant</button>
         </div>
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script src="/static/particulier.js"></script>
+    <script src="langues.js"></script>
 </body>
 
 </html>

@@ -22,7 +22,25 @@
         </form>
         <p id="login-statut" class="mt-2"></p>
     </div>
-    
+    <div class="mb-4 border p-3">
+        <h2>Inscription</h2>
+        <form id="form-register">
+            <div class="mb-2">
+                <input type="text" id="register-nom" placeholder="Nom" class="form-control" required>
+            </div>
+            <div class="mb-2">
+                <input type="email" id="register-email" placeholder="Email" class="form-control" required>
+            </div>
+            <div class="mb-2">
+                <input type="password" id="register-mdp" placeholder="Mot de passe (8 caractères min.)"
+                    class="form-control" minlength="8" required>
+            </div>
+            <button type="submit" class="btn btn-primary">Créer mon compte</button>
+        </form>
+        <p id="register-statut" class="mt-2"></p>
+    </div>
+
+
     <script src="/static/login.js"></script>
 </body>
 

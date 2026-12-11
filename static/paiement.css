@@ -1,0 +1,40 @@
+
+body {
+    background-color: #f8f9fa;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.paiement-card {
+    max-width: 500px;
+    width: 100%;
+    margin: 20px auto;
+    border: none;
+    border-radius: 12px;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.08);
+}
+
+.icone-succes,
+.icone-annulation {
+    width: 75px;
+    height: 75px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: auto;
+    font-size: 45px;
+    font-weight: bold;
+}
+
+.icone-succes {
+    background-color: #d1e7dd;
+    color: #198754;
+}
+
+.icone-annulation {
+    background-color: #f8d7da;
+    color: #dc3545;
+}
