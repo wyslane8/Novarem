@@ -26,7 +26,7 @@ L'application est composée d'une API GO et de quatre espaces web : particulier,
 - Le site est en HTTP : HTTPS dans les limites 
 
 ### Comptes de démonstration
-Admin : yharifadja@gmail.com AZERTY098
+Admin : adm@test.fr AZERTY098
 Salarié : sal@test.fr AZERTY098
 Professionnel : pro@test.fr AZERTY098
 Particulier : par@test.fr AZERTY098
