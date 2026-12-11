@@ -32,6 +32,7 @@ document.getElementById("form-login").addEventListener("submit", async function 
     }
 
 });
+
 document.getElementById("form-register").addEventListener("submit", async function (e) {
     e.preventDefault();
     const nouveauCompte = {

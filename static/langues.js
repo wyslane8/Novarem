@@ -1,4 +1,3 @@
-// Sélecteur de langue construit à partir des fichiers xx.json présents dans static/
 async function chargerLangues() {
     const conteneur = document.getElementById("selecteur-langues");
     if (!conteneur) return;

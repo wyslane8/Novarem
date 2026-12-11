@@ -769,10 +769,6 @@ async function chargerSujets() {
     });
     const div = document.getElementById("liste-sujets");
     div.innerHTML = "";
-    if (!reponse.ok) {
-        div.innerHTML = `<p class ="text-muted">Back pas encore finalisé</p>`;
-        return
-    }
     const sujet = await reponse.json();
     if (!sujet || sujet.length === 0) {
         div.innerHTML = `<p class="text-muted">Aucun sujet pour l'instant.</p>`;
@@ -836,10 +832,6 @@ async function chargerMessages() {
     });
     const div = document.getElementById("liste-messages");
     div.innerHTML = "";
-    if (!reponse.ok) {
-        div.innerHTML = `<p class ="text-muted">Back pas encore finalisé</p>`;
-        return
-    }
     const message = await reponse.json();
     if (!message || message.length === 0) {
         div.innerHTML = `<p class="text-muted">Aucun message pour l'instant.</p>`;
@@ -887,10 +879,6 @@ async function chargerProjets() {
     });
     const div = document.getElementById("liste-projets");
     div.innerHTML = "";
-    if (!reponse.ok) {
-        div.innerHTML = `<p class ="text-muted">Back pas encore finalisé</p>`;
-        return
-    }
     const projet = await reponse.json();
     tousLesProjets = projet
     if (!projet || projet.length === 0) {
@@ -991,10 +979,6 @@ async function chargerActualites() {
     const div = document.getElementById("liste-actualites");
     div.innerHTML = "";
 
-    if (reponse.status === 404) {
-        div.innerHTML = `<p class="text-muted">Back pas encore finalisé</p>`;
-        return
-    }
 
     const actualité = await reponse.json();
     if (!actualité || actualité.length === 0) {
@@ -1025,10 +1009,6 @@ async function chargerFactures() {
     });
     const tbody = document.getElementById("tableau-factures");
     tbody.innerHTML = "";
-    if (!reponse.ok) {
-        tbody.innerHTML = `<tr><td colspan="5" class="text-muted">Back pas encore finalisé</td></tr>`;
-        return
-    }
     const facture = await reponse.json();
     if (!facture || facture.length === 0) {
         tbody.innerHTML = `<tr><td colspan="5" class="text-muted">Aucune facture pour l'instant.</td></tr>`;

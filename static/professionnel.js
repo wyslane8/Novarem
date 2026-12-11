@@ -585,7 +585,7 @@ async function chargerAbonnement() {
 }
 
 async function choisirFormule(formule) {
-    // formules payantes : paiement Stripe (les codes 1 et 2 correspondent à ceux du serveur)
+    // formules payantes : paiement Stripe 
     const codes = { PRO: 1, PREMIUM: 2 };
     if (codes[formule]) {
         if (!confirm("Souscrire à la formule " + formule + " ?")) {
@@ -635,10 +635,7 @@ async function chargerFactures() {
     });
     const tbody = document.getElementById("tableau-factures");
     tbody.innerHTML = "";
-    if (!reponse.ok) {
-        tbody.innerHTML = `<tr><td colspan="5" class="text-muted">Bientôt disponible.</td></tr>`;
-        return
-    }
+
     const facture = await reponse.json();
     if (!facture || facture.length === 0) {
         tbody.innerHTML = `<tr><td colspan="5" class="text-muted">Aucune facture pour l'instant.</td></tr>`;
@@ -693,7 +690,9 @@ async function telechargerFacture(id) {
     lien.href = URL.createObjectURL(fichier);
     lien.download = "facture-" + id + ".pdf";
     lien.click();
-} async function chargerNotifications() {
+} 
+
+async function chargerNotifications() {
     const reponse = await fetch("/notifications", {
         headers: { "Authorization": "Bearer " + token }
     });
@@ -732,7 +731,7 @@ async function marquerLue(id) {
     chargerNotifications();
 }
 
-// neutralise les caractères HTML d'un texte écrit par un autre utilisateur
+// empeche user d'ecrire du HTML dans le titre d'un projet : exemple pour contrer faille XSS
 function echapper(texte) {
     const d = document.createElement("div");
     d.textContent = texte;
@@ -778,7 +777,7 @@ async function chargerTableauBord() {
     div.innerHTML = "";
 
     if (reponse.status === 403) {
-        div.innerHTML = `<p class="text-muted">Le tableau de bord est réservé à la formule Premium. Choisissez-la dans l'onglet Abonnement.</p>`;
+        div.innerHTML = `<p class="text-muted">Le tableau de bord est réservé à la formule Premium</p>`;
         return;
     }
     if (!reponse.ok) {

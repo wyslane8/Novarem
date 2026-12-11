@@ -137,6 +137,7 @@ function preparerModificationCat(id, nom, description) {
 }
 
 async function supprimerCategorie(id) {
+    if(!confirm("Supprimer cette ctaégorie?") )return;
     await fetch(`/categoriePresta/${id}`, {
         method: "DELETE",
         headers: { "Authorization": "Bearer " + token }
@@ -468,11 +469,6 @@ async function chargerDemandesAnnoncesAdmin() {
     const tbody = document.getElementById("tableau-demandes-annonces");
     tbody.innerHTML = "";
 
-    if (!reponse.ok) {
-        tbody.innerHTML = `<tr><td colspan="4" class="text-muted">Bientôt disponible.</td></tr>`;
-        return;
-    }
-
     const demandes = await reponse.json();
     if (!demandes || demandes.length === 0) {
         tbody.innerHTML = `<tr><td colspan="4" class="text-muted">Aucune demande pour l'instant.</td></tr>`;
@@ -631,14 +627,24 @@ document.getElementById("form-conseil").addEventListener("submit", async functio
     chargerConseils();
 });
 
-
+//notif
 document.getElementById("form-notification").addEventListener("submit", async function (e) {
     e.preventDefault();
 
     const type = document.getElementById("notif-type").value
+    let utilisateurId = 0
+    let role ="";
+    if (type === "utilisateur"){
+        utilisateurId = Number(document.getElementById("notif-utilisateur").value)
+    }
+
+    if(type=== "role"){
+        role = document.getElementById("notif-role").value
+    }
+    
     const notif = {
-        utilisateur_id: type === "utilisateur" ? Number(document.getElementById("notif-utilisateur").value) : 0,
-        role: type === "role" ? document.getElementById("notif-role").value : "",
+        utilisateur_id: utilisateurId,
+        role:role,
         titre: document.getElementById("notif-titre").value,
         message: document.getElementById("notif-message").value
 
@@ -656,7 +662,7 @@ document.getElementById("form-notification").addEventListener("submit", async fu
     });
     const data = await reponse.json()
     if (reponse.ok) {
-        alert(data.envoyees + "notifications (s) envoyées (s)")
+        alert(data.envoyees + "notifications envoyées ")
         document.getElementById("form-notification").reset()
     } else {
         alert(data.erreur)
@@ -751,10 +757,6 @@ async function chargerFormationsAdmins() {
 
     const tbody = document.getElementById("tableau-formations");
     tbody.innerHTML = "";
-    if (!reponse.ok) {
-        tbody.innerHTML = `<tr><td colspan="7" class="text-muted">Back pas encore finalisé</td></tr>`;
-        return
-    }
 
     const formations = await reponse.json();
     if (!formations || formations.length === 0) {
@@ -788,7 +790,7 @@ async function chargerFormationsAdmins() {
 
 
 async function changerStatutFormation(id, statut) {
-    if (!confirm("Voulez-vous vmodifier cette formation ?")) {
+    if (!confirm("Voulez-vous modifier cette formation ?")) {
         return;
     }
     const reponse = await fetch(`/formations/${id}/validation`, {
@@ -814,10 +816,6 @@ async function chargerAbonnementsAdmin() {
     const tbody = document.getElementById("tableau-abonnements");
     tbody.innerHTML = "";
 
-    if (!reponse.ok) {
-        tbody.innerHTML = `<tr><td colspan="5" class="text-muted">Back pas encore finalisé</td></tr>`;
-        return
-    }
 
     const abonnements = await reponse.json();
     if (!abonnements || abonnements.length === 0) {
@@ -846,10 +844,6 @@ async function chargerFacturesAdmin() {
     const tbody = document.getElementById("tableau-factures-admin");
     tbody.innerHTML = "";
 
-    if (!reponse.ok) {
-        tbody.innerHTML = `<tr><td colspan="5" class="text-muted">Back pas encore finalisé</td></tr>`;
-        return
-    }
 
     const factures = await reponse.json();
     if (!factures || factures.length === 0) {
@@ -879,10 +873,7 @@ async function chargerFinances() {
     });
     const r = await reponse.json()
 
-    if (!reponse.ok) {
-        tbody.innerHTML = `<p class="text-muted">Impossible de charger les finances.</p>`
-        return
-    }
+    
     document.getElementById("resume-finances").innerHTML= `
     <div class="col-md-4">
         <div class="card text-center">

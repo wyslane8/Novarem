@@ -154,7 +154,7 @@ func payerElement(c *gin.Context) {
 		}
 
 		nomElement = "Publicité : " + projet.Titre
-		montant = 100.0 //prix fixé par le serveur
+		montant = 100.0 
 		elementID = projet.ID
 
 	} else if typeAchat == "ABONNEMENT" {
@@ -212,6 +212,7 @@ func payerElement(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"erreur": "création impossible"})
 		return
 	}
+
 	centimes := int64(math.Round(montant * 100))
 
 	params := &stripe.CheckoutSessionParams{
@@ -291,10 +292,6 @@ func paiementSucces(c *gin.Context) {
 		return
 	}
 
-	if transaction.Statut == "REUSSI" {
-		c.File("./static/paiement-succes.html")
-		return
-	}
 	if transaction.TypeAchat == "FORMATION" || transaction.TypeAchat == "EVENEMENT" {
 		var inscription Inscription
 		inscription.UtilisateurID = transaction.UtilisateurID
